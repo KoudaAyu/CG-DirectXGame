@@ -1,0 +1,81 @@
+CompileFlags:
+  Compiler: C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe
+  Add:
+    - --target=x86_64-pc-windows-msvc
+    - -std=c++20
+    - -fms-extensions
+    - -fms-compatibility
+    - -fms-compatibility-version=19.40
+    - -D_DEBUG
+    - -DUNICODE
+    - -D_UNICODE
+    - -D_CONSOLE
+    - -DUSE_IMGUI
+    - -DNOMINMAX
+    - -Wno-unused-includes
+    - -isystemC:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include
+    - -isystemC:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/ucrt
+    - -isystemC:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/shared
+    - -isystemC:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/um
+    - -isystemC:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/winrt
+    - -isystemC:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/cppwinrt
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Application
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Base
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Base/Allocator
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Base/ImGui
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Base/Log
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Base/OffScreenRendering
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Base/Pipeline
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Base/Scene
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Base/Srv
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Base/Windows
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Camera
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Camera/DebugCamera
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/IO
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/IO/Key
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/IO/Mouse
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Math
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Platform/Windows
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Core/Util
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/AI
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Animation
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Animation/Joint
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Animation/Keyframe
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Animation/NodeAnimation
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Animation/Skeleton
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Audio
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Collision
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Command
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Effect
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/IO
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Particle
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Scene
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Scene/Factory
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Scene/Manager
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Framework/Spline
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/2D
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/2D/Sprite
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/2D/Texture
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/3D/Environment
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/3D/Model
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/3D/Model/SkinCluster
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/3D/Object
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/3D/Procedural
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/3D/Water
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/Graphics
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/Graphics/Material
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/Graphics/Particle
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/Graphics/Sphere
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/Light
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/Primitive/Cylinder
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/Shapes/Sphere
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/Baziru3_Engine/Graphics/SkyBox
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/externals
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/externals/DirectXTex
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/externals/imgui
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/externals/imgui-node-editor
+    - -Ic:/Users/k024g/OneDrive/デスクトップ/Engine_ver2026/project/externals/assimp/include

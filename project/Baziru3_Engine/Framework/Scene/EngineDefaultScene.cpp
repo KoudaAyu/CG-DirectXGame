@@ -1,4 +1,4 @@
-﻿#include "EngineDefaultScene.h"
+#include "EngineDefaultScene.h"
 #include "BioProceduralGenerator.h"
 #include "SceneManager.h"
 #include "SceneRenderRequests.h"
@@ -177,11 +177,13 @@ void EngineDefaultScene::RebuildProceduralAssets(uint32_t seed)
         float placeY = (i % 3 == 1) ? (waterLevel_ - sy * 0.55f) : (std::max)(bedY + sy * 0.45f, waterLevel_ - sy * 0.18f);
 
         PlacedObject obj{};
+        obj.name = "RiverRock_" + std::to_string(i);
+        obj.enabled = true;
+        obj.position = { rx, placeY, rz };
+        obj.rotation = { u01(rng) * 0.25f, u01(rng) * 6.28f, u01(rng) * 0.25f };
+        obj.scale = { sx, sy, sz };
         obj.meshVariant = static_cast<uint32_t>(i % 4);
-        obj.worldMatrix = MakeAffineMatrix(
-            { sx, sy, sz },
-            { u01(rng) * 0.25f, u01(rng) * 6.28f, u01(rng) * 0.25f },
-            { rx, placeY, rz });
+        obj.worldMatrix = MakeAffineMatrix(obj.scale, obj.rotation, obj.position);
         obj.mossScale = 0.85f;
         placedRocks_.push_back(obj);
     }
@@ -200,11 +202,13 @@ void EngineDefaultScene::RebuildProceduralAssets(uint32_t seed)
         float sz = 0.85f + u01(rng) * 1.10f;
 
         PlacedObject obj{};
+        obj.name = "ShoreRock_" + std::to_string(i);
+        obj.enabled = true;
+        obj.position = { rx, groundY + sy * 0.28f, rz };
+        obj.rotation = { (u01(rng) - 0.5f) * 0.2f, u01(rng) * 6.28f, (u01(rng) - 0.5f) * 0.2f };
+        obj.scale = { sx, sy, sz };
         obj.meshVariant = static_cast<uint32_t>((i + 1) % 4);
-        obj.worldMatrix = MakeAffineMatrix(
-            { sx, sy, sz },
-            { (u01(rng) - 0.5f) * 0.2f, u01(rng) * 6.28f, (u01(rng) - 0.5f) * 0.2f },
-            { rx, groundY + sy * 0.28f, rz });
+        obj.worldMatrix = MakeAffineMatrix(obj.scale, obj.rotation, obj.position);
         obj.mossScale = 1.25f;
         placedRocks_.push_back(obj);
     }
@@ -223,11 +227,13 @@ void EngineDefaultScene::RebuildProceduralAssets(uint32_t seed)
 
         float s = 0.92f + u01(rng) * 0.36f;
         PlacedObject tree{};
+        tree.name = "Tree_" + std::to_string(i);
+        tree.enabled = true;
+        tree.position = { tx, ty - 0.08f, tz };
+        tree.rotation = { 0.0f, u01(rng) * 6.28f, 0.0f };
+        tree.scale = { s, s, s };
         tree.meshVariant = (i == 3 || i == 7) ? 2u : static_cast<uint32_t>(i % 2);
-        tree.worldMatrix = MakeAffineMatrix(
-            { s, s, s },
-            { 0.0f, u01(rng) * 6.28f, 0.0f },
-            { tx, ty - 0.08f, tz });
+        tree.worldMatrix = MakeAffineMatrix(tree.scale, tree.rotation, tree.position);
         placedTrees_.push_back(tree);
     }
 
@@ -484,6 +490,13 @@ void EngineDefaultScene::DrawLabImGui()
 
         if (ImGui::CollapsingHeader("1. Water (Refraction / Depth / Caustics / Foam)", ImGuiTreeNodeFlags_DefaultOpen))
         {
+            // =========================================================================
+            // TODO [Lv.2 - 1]: 水面パラメータ調整のすぐ上に、水面描画 (drawWater_) を切り替える
+            //                  ImGui::Checkbox を1行すべて自分の手で書いてみよう！
+            // （ヒント: 第1引数はラベル文字列、第2引数は bool メンバ変数のアドレス &...）
+            // =========================================================================
+            ImGui::Checkbox("Water Draw Bool",&drawWater_);
+
             ImGui::SliderFloat("Water Level (m)", &waterLevel_, -0.8f, 0.8f, "%.2f");
             float waveH = waterSurface_->GetWaveHeight();
             if (ImGui::SliderFloat("Gerstner Wave Height", &waveH, 0.0f, 0.22f, "%.3f"))
@@ -516,6 +529,13 @@ void EngineDefaultScene::DrawLabImGui()
 
         if (ImGui::CollapsingHeader("2. Grass & Foliage (GPU Instancing / Wind / SSS)", ImGuiTreeNodeFlags_DefaultOpen))
         {
+            // =========================================================================
+            // TODO [Lv.2 - 2]: 3D草の本数スライダーのすぐ上に、草原描画 (drawGrass_) を切り替える
+            //                  ImGui::Checkbox を自分の手で書いてみよう！
+            // =========================================================================
+
+            ImGui::Checkbox("Grass Draw Bool",&drawGrass_);
+
             int activeGrass = static_cast<int>(foliageField_->GetActiveInstanceCount());
             int maxUploaded = static_cast<int>(foliageField_->GetTotalUploadedCount());
             if (ImGui::SliderInt("Active 3D Grass Blades", &activeGrass, 0, (std::max)(1, maxUploaded)))
@@ -539,9 +559,6 @@ void EngineDefaultScene::DrawLabImGui()
             if (ImGui::SliderFloat("Grass Backlit SSS", &grassSss, 0.0f, 2.5f, "%.2f"))
                 foliageField_->SetSssIntensity(grassSss);
 
-            ImGui::SliderFloat("Tree Leaf SSS", &treeSssIntensity_, 0.0f, 2.5f, "%.2f");
-            ImGui::SliderFloat("Rock Velvet Moss", &mossIntensity_, 0.0f, 2.0f, "%.2f");
-
             ImGui::Checkbox("Auto-Orbit Grass Repulsor", &autoMoveRepulsor_);
             ImGui::SameLine();
             ImGui::Checkbox("Show Orb", &showRepulsorMarker_);
@@ -552,8 +569,141 @@ void EngineDefaultScene::DrawLabImGui()
             ImGui::SliderFloat("Repulsor Radius", &repulsorRadius_, 0.5f, 4.5f, "%.2f");
         }
 
-        if (ImGui::CollapsingHeader("3. Sun, Time-of-Day & Procedural Seed", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader("3. Trees & Rocks (SSS / Moss / Object Hierarchy)", ImGuiTreeNodeFlags_DefaultOpen))
         {
+            // --- 木 (Trees) の一括ON/OFF・SSS調整・個別Hierarchy ---
+            // =========================================================================
+            // TODO [Lv.2 - 3]: 木のSSS調整 (Tree Leaf SSS) のすぐ上に、木の一括描画 (drawTrees_) を
+            //                  切り替える ImGui::Checkbox を自分の手で書いてみよう！
+            // =========================================================================
+
+            ImGui::Checkbox("Tree Draw Bool",&drawTrees_);
+
+
+            ImGui::SliderFloat("Tree Leaf SSS", &treeSssIntensity_, 0.0f, 2.5f, "%.2f");
+
+            if (ImGui::TreeNode("Trees Hierarchy (木を1本ずつON/OFF・移動・追加)"))
+            {
+                if (ImGui::Button("+ Add New Tree"))
+                {
+                    PlacedObject newTree{};
+                    newTree.name = "Tree_" + std::to_string(placedTrees_.size());
+                    newTree.enabled = true;
+                    newTree.position = { -5.7f, BaziruEngine::Environment::NatureMeshRenderer::EvaluateRiversideHeight(-5.7f, -10.8f), -10.8f };
+                    newTree.rotation = { 0.0f, 0.0f, 0.0f };
+                    newTree.scale = { 1.0f, 1.0f, 1.0f };
+                    newTree.meshVariant = static_cast<uint32_t>(placedTrees_.size() % 3);
+                    newTree.worldMatrix = MakeAffineMatrix(newTree.scale, newTree.rotation, newTree.position);
+                    placedTrees_.push_back(newTree);
+                    selectedTreeIndex_ = static_cast<int>(placedTrees_.size()) - 1;
+                }
+
+                for (int i = 0; i < static_cast<int>(placedTrees_.size()); ++i)
+                {
+                    std::string chkId = "##tree_en_" + std::to_string(i);
+                    ImGui::Checkbox(chkId.c_str(), &placedTrees_[i].enabled);
+                    ImGui::SameLine();
+                    if (ImGui::Selectable(placedTrees_[i].name.c_str(), selectedTreeIndex_ == i))
+                    {
+                        selectedTreeIndex_ = i;
+                    }
+                }
+
+                if (selectedTreeIndex_ >= 0 && selectedTreeIndex_ < static_cast<int>(placedTrees_.size()))
+                {
+                    PlacedObject& t = placedTrees_[selectedTreeIndex_];
+                    ImGui::Separator();
+                    ImGui::Text("Inspector (%s):", t.name.c_str());
+                    bool changed = false;
+                    changed |= ImGui::DragFloat3("Tree Pos", &t.position.x, 0.1f);
+                    changed |= ImGui::DragFloat3("Tree Rot", &t.rotation.x, 0.02f);
+                    changed |= ImGui::DragFloat3("Tree Scale", &t.scale.x, 0.05f, 0.1f, 5.0f);
+                    int variant = static_cast<int>(t.meshVariant);
+                    if (ImGui::SliderInt("Tree Type (0-2)", &variant, 0, 2))
+                    {
+                        t.meshVariant = static_cast<uint32_t>(variant);
+                    }
+                    if (changed)
+                    {
+                        t.worldMatrix = MakeAffineMatrix(t.scale, t.rotation, t.position);
+                    }
+                }
+                ImGui::TreePop();
+            }
+
+            ImGui::Separator();
+
+            // --- 岩 (Rocks) の一括ON/OFF・苔調整・個別Hierarchy ---
+            // =========================================================================
+            // TODO [Lv.2 - 4]: 岩の苔調整 (Rock Velvet Moss) のすぐ上に、岩の一括描画 (drawRocks_) を
+            //                  切り替える ImGui::Checkbox を自分の手で書いてみよう！
+            // =========================================================================
+
+            ImGui::Checkbox("Rock Draw Bool",&drawRocks_);
+
+            ImGui::SliderFloat("Rock Velvet Moss", &mossIntensity_, 0.0f, 2.0f, "%.2f");
+
+            if (ImGui::TreeNode("Rocks Hierarchy (岩を1個ずつON/OFF・移動・追加)"))
+            {
+                if (ImGui::Button("+ Add New Rock"))
+                {
+                    PlacedObject newRock{};
+                    newRock.name = "Rock_" + std::to_string(placedRocks_.size());
+                    newRock.enabled = true;
+                    newRock.position = { -5.7f, BaziruEngine::Environment::NatureMeshRenderer::EvaluateRiversideHeight(-5.7f, -10.8f) + 0.3f, -10.8f };
+                    newRock.rotation = { 0.0f, 0.0f, 0.0f };
+                    newRock.scale = { 1.0f, 1.0f, 1.0f };
+                    newRock.meshVariant = static_cast<uint32_t>(placedRocks_.size() % 4);
+                    newRock.worldMatrix = MakeAffineMatrix(newRock.scale, newRock.rotation, newRock.position);
+                    newRock.mossScale = 1.0f;
+                    placedRocks_.push_back(newRock);
+                    selectedRockIndex_ = static_cast<int>(placedRocks_.size()) - 1;
+                }
+
+                for (int i = 0; i < static_cast<int>(placedRocks_.size()); ++i)
+                {
+                    std::string chkId = "##rock_en_" + std::to_string(i);
+                    ImGui::Checkbox(chkId.c_str(), &placedRocks_[i].enabled);
+                    ImGui::SameLine();
+                    if (ImGui::Selectable(placedRocks_[i].name.c_str(), selectedRockIndex_ == i))
+                    {
+                        selectedRockIndex_ = i;
+                    }
+                }
+
+                if (selectedRockIndex_ >= 0 && selectedRockIndex_ < static_cast<int>(placedRocks_.size()))
+                {
+                    PlacedObject& r = placedRocks_[selectedRockIndex_];
+                    ImGui::Separator();
+                    ImGui::Text("Inspector (%s):", r.name.c_str());
+                    bool changed = false;
+                    changed |= ImGui::DragFloat3("Rock Pos", &r.position.x, 0.1f);
+                    changed |= ImGui::DragFloat3("Rock Rot", &r.rotation.x, 0.02f);
+                    changed |= ImGui::DragFloat3("Rock Scale", &r.scale.x, 0.05f, 0.1f, 5.0f);
+                    ImGui::SliderFloat("Rock Moss", &r.mossScale, 0.0f, 2.0f);
+                    int variant = static_cast<int>(r.meshVariant);
+                    if (ImGui::SliderInt("Rock Type (0-3)", &variant, 0, 3))
+                    {
+                        r.meshVariant = static_cast<uint32_t>(variant);
+                    }
+                    if (changed)
+                    {
+                        r.worldMatrix = MakeAffineMatrix(r.scale, r.rotation, r.position);
+                    }
+                }
+                ImGui::TreePop();
+            }
+        }
+
+        if (ImGui::CollapsingHeader("4. Terrain, Sun, Time-of-Day & Procedural Seed", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            // =========================================================================
+            // TODO [Lv.2 - 5]: 地形・環境セクションの先頭に、地形描画 (drawTerrain_) を
+            //                  切り替える ImGui::Checkbox を自分の手で書いてみよう！
+            // =========================================================================
+
+            ImGui::Checkbox("Terrain Draw Bool", &drawTerrain_);
+
             ImGui::SliderFloat("Sun Elevation (deg)", &sunElevationDeg_, 5.0f, 80.0f, "%.1f");
             ImGui::SliderFloat("Sun Azimuth (deg)", &sunAzimuthDeg_, 0.0f, 360.0f, "%.1f");
             ImGui::SliderFloat("Sun Intensity", &sunIntensity_, 0.3f, 2.5f, "%.2f");
@@ -600,22 +750,33 @@ void EngineDefaultScene::Draw(SceneRenderRequests& renderRequests)
     natureRenderer_->BeginFrame();
 
     // --- 1. 不透明・カットアウト自然物の描画（川底・地形・苔岩・広葉樹・3D草原） ---
-    natureRenderer_->DrawMesh(
-        cmdList, terrainMesh_, MakeIdentity4x4(), camera_, light, windSystem_.get(),
-        envSrv, waterLevel_, mossIntensity_, 0.0f, currentFogColor_, fogDensity_);
-
-    for (const auto& rock : placedRocks_)
+    if (drawTerrain_)
     {
         natureRenderer_->DrawMesh(
-            cmdList, rockMeshes_[rock.meshVariant], rock.worldMatrix, camera_, light, windSystem_.get(),
-            envSrv, waterLevel_, mossIntensity_ * rock.mossScale, 0.0f, currentFogColor_, fogDensity_);
+            cmdList, terrainMesh_, MakeIdentity4x4(), camera_, light, windSystem_.get(),
+            envSrv, waterLevel_, mossIntensity_, 0.0f, currentFogColor_, fogDensity_);
     }
 
-    for (const auto& tree : placedTrees_)
+    if (drawRocks_)
     {
-        natureRenderer_->DrawMesh(
-            cmdList, treeMeshes_[tree.meshVariant], tree.worldMatrix, camera_, light, windSystem_.get(),
-            envSrv, waterLevel_, mossIntensity_ * 0.4f, treeSssIntensity_, currentFogColor_, fogDensity_);
+        for (const auto& rock : placedRocks_)
+        {
+            if (!rock.enabled) continue;
+            natureRenderer_->DrawMesh(
+                cmdList, rockMeshes_[rock.meshVariant], rock.worldMatrix, camera_, light, windSystem_.get(),
+                envSrv, waterLevel_, mossIntensity_ * rock.mossScale, 0.0f, currentFogColor_, fogDensity_);
+        }
+    }
+
+    if (drawTrees_)
+    {
+        for (const auto& tree : placedTrees_)
+        {
+            if (!tree.enabled) continue;
+            natureRenderer_->DrawMesh(
+                cmdList, treeMeshes_[tree.meshVariant], tree.worldMatrix, camera_, light, windSystem_.get(),
+                envSrv, waterLevel_, mossIntensity_ * 0.4f, treeSssIntensity_, currentFogColor_, fogDensity_);
+        }
     }
 
     if (showRepulsorMarker_ && repulsorRadius_ > 0.05f)
@@ -626,13 +787,15 @@ void EngineDefaultScene::Draw(SceneRenderRequests& renderRequests)
             envSrv, waterLevel_, 0.0f, 0.0f, currentFogColor_, fogDensity_, { 1.15f, 1.05f, 0.75f, 1.0f });
     }
 
-    if (foliageField_)
+    if (drawGrass_ && foliageField_)
     {
         foliageField_->Draw(cmdList, camera_, light, windSystem_.get());
     }
 
     // --- 2. シーンカラー＆深度スナップショットを取得し、屈折・水深減衰・泡付きのリアル水面を描画 ---
-    if (waterSurface_ && offScreen)
+    // TODO (3): 下のコメントを外して、____ に水面描画ON/OFFフラグ名（drawWater_）を入れよう！
+    // （すぐ下の古い if (waterSurface_ && offScreen) の行は消すかコメントアウトしよう）
+    if (drawWater_ && waterSurface_ && offScreen)
     {
         waterSurface_->Draw(cmdList, offScreen, camera_, light, envSrv);
     }

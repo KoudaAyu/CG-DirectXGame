@@ -1,0 +1,26 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "C++ ファイルのエラーチェック (現在開いている .cpp)",
+            "type": "shell",
+            "command": "$env:_CL_='/Z7'; & 'C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\MSBuild\\Current\\Bin\\MSBuild.exe' 'project\\DirectXGame.vcxproj' /t:ClCompile /p:SelectedFiles=\"$((Resolve-Path '${file}' -Relative).Replace('.\\project\\', ''))\" /p:Configuration=Development /p:Platform=x64 /p:TrackFileAccess=false /nr:false /v:minimal",
+            "options": {
+                "shell": {
+                    "executable": "powershell.exe",
+                    "args": ["-NoProfile", "-Command"]
+                }
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": ["$msCompile"],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": true
+            }
+        }
+    ]
+}

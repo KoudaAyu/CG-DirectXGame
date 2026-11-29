@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Sprite.h"
 #include <memory>
 #include <vector>
@@ -15,6 +15,7 @@ class Light;
 namespace BaziruEngine::AI {
     class BehaviorTreeEditor;
 }
+class EffectEditor;
 
 class DebugUI
 {
@@ -48,6 +49,18 @@ private:
     std::vector<std::unique_ptr<Sprite>> sprites;
 
     std::unique_ptr<BaziruEngine::AI::BehaviorTreeEditor> btEditor_ = nullptr;
+
+    std::unique_ptr<EffectEditor> effectEditor_ = nullptr;
+
+    // --- Unity風 ウィンドウ個別表示 ON/OFF フラグ ---
+    bool showGeneralWindow_     = false;
+    bool showSpriteWindow_      = false;
+    bool showMaterialWindow_    = false;
+    bool showLightingWindow_    = false;
+    bool showSettingsWindow_    = false;
+    bool showPerformanceWindow_ = false;
+    bool showBtEditorWindow_    = false;
+     bool showEffectEditor_   = true;
 
     // パフォーマンス履歴データ (毎フレームの動的ヒープ確保を回避する固定配列構造)
     static constexpr int kMaxHistoryFrames = 100;

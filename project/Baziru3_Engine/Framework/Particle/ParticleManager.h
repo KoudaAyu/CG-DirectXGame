@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <d3d12.h>
 #include <ostream>
@@ -62,6 +62,13 @@ public:
 		float lifeTime;
 		float currentTime;
 		uint32_t textureIndex = 0;
+
+		float gravity = 0.0f;
+		float startScale = 0.2f;
+		float endScale = 0.05f;
+		Vector4 startColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+		Vector4 endColor = { 1.0f, 1.0f, 1.0f, 0.0f };
+		bool usePresetCurve = false;
 	};
 
 	struct alignas(16) ParticleForGPU
@@ -185,12 +192,17 @@ public:
     const std::vector<InstanceGroup>& GetInstanceGroups() const { return instanceGroups; }
 
 private:
-	const uint32_t kNumMaxInstances = 256;
+	const uint32_t kNumMaxInstances = 2048;
 	static const uint32_t kMaxGPUParticles = 10240;
 	uint32_t numInstance = 0;
 	uint32_t writeIndex = 0;
 	uint32_t normalInstanceCount_ = 0;
 	uint32_t effectInstanceCount_ = 0;
+
+	Microsoft::WRL::ComPtr<ID3D12Resource> cpuParticleCsResource_ = nullptr;
+	ParticleCS* cpuParticleCsData_ = nullptr;
+	uint32_t cpuParticleCsSrvIndex_ = 0;
+	D3D12_GPU_DESCRIPTOR_HANDLE cpuParticleCsSrvHandleGPU_{};
 
 private:
 	DirectXCom* dxCommon = nullptr;

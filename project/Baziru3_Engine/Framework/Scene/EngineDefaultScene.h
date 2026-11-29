@@ -25,6 +25,11 @@ public:
 private:
     struct PlacedObject
     {
+        std::string name;
+        bool enabled = true;
+        Vector3 position{};
+        Vector3 rotation{};
+        Vector3 scale{ 1.0f, 1.0f, 1.0f };
         uint32_t meshVariant = 0;
         Matrix4x4 worldMatrix{};
         float mossScale = 1.0f;
@@ -53,6 +58,16 @@ private:
 
     std::vector<PlacedObject> placedRocks_;
     std::vector<PlacedObject> placedTrees_;
+    int selectedRockIndex_ = -1;
+    int selectedTreeIndex_ = -1;
+
+    // --- 3D描画レイヤー個別 ON/OFF フラグ ---
+    bool drawTerrain_ = true;
+    bool drawRocks_   = true;
+    bool drawTrees_   = true;
+    bool drawGrass_   = true;
+    // TODO (1): 下のコメントを外して、水面描画ON/OFFフラグ drawWater_ の初期値に true を入れよう！
+    bool drawWater_   = true;
 
     // 環境・太陽パラメータ
     float waterLevel_ = 0.0f;

@@ -1,4 +1,4 @@
-#include "ParticleRenderer.h"
+﻿#include "ParticleRenderer.h"
 
 #include "Camera.h"
 #include "Light.h"
@@ -39,6 +39,7 @@ void ParticleRenderer::Draw(const RenderContext& ctx, ParticleManager* particleM
     {
         model->Bind(ctx.commandList);
         particleManager->Draw(ctx.commandList, ctx, externalVertexCount);
+        return;
     }
 
     particleManager->Draw(ctx.commandList, ctx, 0);

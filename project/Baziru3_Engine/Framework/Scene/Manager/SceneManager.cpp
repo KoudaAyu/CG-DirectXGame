@@ -1,4 +1,4 @@
-#include "SceneManager.h"
+﻿#include "SceneManager.h"
 #include "SceneFactory.h"
 
 #include "../Fade.h"
@@ -69,6 +69,7 @@ std::vector<std::string> SceneManager::GetAvailableSceneNames() const {
 }
 
 void SceneManager::DrawSceneSelectorUI() {
+#ifdef USE_IMGUI
   ImGui::Begin("Engine Scene Manager");
   ImGui::TextColored(ImVec4(0.2f, 0.85f, 1.0f, 1.0f), "Current Scene: %s", currentSceneName_.c_str());
   
@@ -113,6 +114,7 @@ void SceneManager::DrawSceneSelectorUI() {
   }
 
   ImGui::End();
+#endif
 }
 
 SceneManager *SceneManager::GetInstance() {

@@ -68,7 +68,8 @@ void Game::Initialize() {
   // デバッグカメラ初期化
   debugCamera_.Initialize(window);
 
-  // デバッグUIの初期化
+#ifdef USE_IMGUI
+  // デバッグUIの初期化（Debug / Development のみ）
   SpriteManager *uiSpriteManager = engine_->GetSpriteManager();
   debugUI = std::make_unique<DebugUI>(
       engine_->GetMaterialManager(), uiSpriteManager, camera, &transformObject,
@@ -76,6 +77,9 @@ void Game::Initialize() {
   debugUI->SetOffScreenRendering(engine_->GetOffScreenRendering());
   debugUI->SetLight(engine_->GetLight());
   debugUI->Initialize();
+#else
+  (void)camera;
+#endif
 
   // シーン登録と初期シーン設定
   SceneRegistration::RegisterScenes();
@@ -83,7 +87,12 @@ void Game::Initialize() {
 
   // テクスチャ読み込み
   textureIndexUvChecker =
-      TextureManager::GetInstance()->Load("Resources/uvChecker.png");
+      TextureManager::GetInstance()->Load("Resources/CG4/circle2.png");
+  if (textureIndexUvChecker == TextureManager::kInvalidTextureIndex) {
+    textureIndexUvChecker =
+        TextureManager::GetInstance()->Load("Resources/uvChecker.png");
+  }
+  useMonsterBall = false;
   textureIndexModelTex = TextureManager::GetInstance()->Load(
       modelData.material.textureFilePath);
   textureIndexSkybox_ = TextureManager::GetInstance()->Load(
@@ -148,6 +157,9 @@ void Game::Update() {
 
   // 2. シーンマネージャの更新（固定タイムステップ 1/60s）
   SceneManager::GetInstance()->Update(kDeltaTime);
+  if (engine_ && engine_->GetParticleManager()) {
+    engine_->GetParticleManager()->Update(kDeltaTime);
+  }
 
   // 3. デバッグカメラ・サンプルオブジェクトの更新
   debugCamera_.Update();
@@ -346,7 +358,9 @@ void Game::DrawSprites(const RenderContext &ctx) {
 
 void Game::DrawParticles(const RenderContext &ctx) {
   auto *particleManager = engine_ ? engine_->GetParticleManager() : nullptr;
-  particleRenderer_.Draw(ctx, particleManager, model_.get(),
+  RenderContext pCtx = PrepareRenderContext();
+  pCtx.commandList = ctx.commandList;
+  particleRenderer_.Draw(pCtx, particleManager, model_.get(),
                          UINT(modelData.vertices.size()));
 }
 

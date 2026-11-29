@@ -8,6 +8,7 @@
 #include "OffScreenRendering.h"
 #include "ParticleManager.h"
 #include "BehaviorTreeEditor.h"
+#include "EffectEditor.h"
 #include "GpuProfiler.h"
 #include "Baziru3_Engine/Framework/Collision/CollisionManager.h"
 #include "Baziru3_Engine/Core/Base/Allocator/ConstantBufferAllocator.h"
@@ -34,6 +35,9 @@ void DebugUI::Initialize()
 {
 #ifdef USE_IMGUI
     btEditor_ = std::make_unique<BaziruEngine::AI::BehaviorTreeEditor>();
+
+    effectEditor_ = std::make_unique<EffectEditor>();
+    effectEditor_->Initialize();
 #endif
 }
 
@@ -45,38 +49,73 @@ void DebugUI::Update()
 
     static bool showImGuiDemoWindow = false; if (showImGuiDemoWindow) { ImGui::ShowDemoWindow(&showImGuiDemoWindow); }
 
-    ImGui::Begin("Windows");
-
-    if (materialManager_)
+    // =========================================================================
+    // Unity風 画面最上部メインメニューバー（ウィンドウ ＆ 3D描画の個別ON/OFF）
+    // =========================================================================
+    if (ImGui::BeginMainMenuBar())
     {
-        ImGui::ColorEdit4("Material Color", &materialManager_->GetMaterialDataColor().x);
+        if (ImGui::BeginMenu("Window"))
+        {
+            // TODO (2): 下のコメントを外して、____ に Effect Editor 表示フラグ名（showEffectEditor_）を入れよう！
+            ImGui::MenuItem("Effect Editor", nullptr, &showEffectEditor_);
+            ImGui::MenuItem("Behavior Tree Editor", nullptr, &showBtEditorWindow_);
+            ImGui::Separator();
+            ImGui::MenuItem("Performance Tracker", nullptr, &showPerformanceWindow_);
+            ImGui::MenuItem("Lighting Settings", nullptr, &showLightingWindow_);
+            ImGui::MenuItem("Post Effect & GPU Settings", nullptr, &showSettingsWindow_);
+            ImGui::MenuItem("Material Settings", nullptr, &showMaterialWindow_);
+            ImGui::MenuItem("Camera & Object (Windows)", nullptr, &showGeneralWindow_);
+            ImGui::MenuItem("Sprite Position", nullptr, &showSpriteWindow_);
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("Draw Layer (3D/2D ON/OFF)"))
+        {
+            if (SceneManager::GetInstance())
+            {
+                ImGui::MenuItem("Draw Skybox", nullptr, SceneManager::GetInstance()->GetShowSkyboxPtr());
+            }
+            if (drawObject_) ImGui::MenuItem("Draw Sample 3D Object", nullptr, drawObject_);
+            if (drawSprite_) ImGui::MenuItem("Draw 2D Sprites", nullptr, drawSprite_);
+            ImGui::EndMenu();
+        }
+
+        ImGui::EndMainMenuBar();
     }
 
-    // Sprite position window: size (500,100), sliders (x,y) with initial (100,100) and format integer 4 digits, decimal 1
-    ImGui::SetNextWindowSize(ImVec2(500.0f, 100.0f), ImGuiCond_Once);
-    ImGui::Begin("Sprite Position");
-    if (spriteManager_)
+    if (showSpriteWindow_)
     {
-        auto& sprites = spriteManager_->GetSprites();
-        for (size_t i = 0; i < sprites.size(); ++i)
+        ImGui::SetNextWindowSize(ImVec2(500.0f, 100.0f), ImGuiCond_Once);
+        ImGui::Begin("Sprite Position", &showSpriteWindow_);
+        if (spriteManager_)
         {
-            Sprite* s = sprites[i].get();
-            if (!s) continue;
-
-            // Get current position
-            const Vector2& p = s->GetPosition();
-            float posArr[2] = { p.x, p.y };
-            char label[64];
-            // Label each slider so ImGui state is unique per sprite
-            std::snprintf(label, sizeof(label), "Sprite %zu Position", i);
-            // Slider range chosen to cover typical window coordinates; format "%4.1f" meets the integer 4 digits and 1 decimal requirement
-            if (ImGui::SliderFloat2(label, posArr, 0.0f, 2000.0f, "%4.1f"))
+            auto& sprites = spriteManager_->GetSprites();
+            for (size_t i = 0; i < sprites.size(); ++i)
             {
-                s->SetPosition({ posArr[0], posArr[1] });
+                Sprite* s = sprites[i].get();
+                if (!s) continue;
+
+                const Vector2& p = s->GetPosition();
+                float posArr[2] = { p.x, p.y };
+                char label[64];
+                std::snprintf(label, sizeof(label), "Sprite %zu Position", i);
+                if (ImGui::SliderFloat2(label, posArr, 0.0f, 2000.0f, "%4.1f"))
+                {
+                    s->SetPosition({ posArr[0], posArr[1] });
+                }
             }
         }
+        ImGui::End();
     }
-    ImGui::End();
+
+    if (showGeneralWindow_)
+    {
+        ImGui::Begin("Windows", &showGeneralWindow_);
+
+        if (materialManager_)
+        {
+            ImGui::ColorEdit4("Material Color", &materialManager_->GetMaterialDataColor().x);
+        }
 
     if (useMonsterBall_)
         ImGui::Checkbox("useMonsterBall", useMonsterBall_);
@@ -174,8 +213,11 @@ void DebugUI::Update()
     }
 
     ImGui::End();
+    } // end showGeneralWindow_
 
-    ImGui::Begin("Material Settings");
+    if (showMaterialWindow_)
+    {
+    ImGui::Begin("Material Settings", &showMaterialWindow_);
 
     if (materialManager_)
     {
@@ -200,9 +242,12 @@ void DebugUI::Update()
     }
 
     ImGui::End();
+    } // end showMaterialWindow_
 
     // --- Lighting Settings (Directional Light & Point Light) ---
-    ImGui::Begin("Lighting Settings");
+    if (showLightingWindow_)
+    {
+    ImGui::Begin("Lighting Settings", &showLightingWindow_);
 
     if (light_)
     {
@@ -264,8 +309,11 @@ void DebugUI::Update()
     }
 
     ImGui::End();
+    } // end showLightingWindow_
 
-    ImGui::Begin("Settings");
+    if (showSettingsWindow_)
+    {
+    ImGui::Begin("Settings", &showSettingsWindow_);
 
     if (offScreenRendering_)
     {
@@ -348,16 +396,18 @@ void DebugUI::Update()
         }
     }
 
+    ImGui::End();
+    } // end showSettingsWindow_
+
     if (materialManager_)
     {
         materialManager_->Update();
     }
 
-
-    ImGui::End();
-
+    if (showPerformanceWindow_)
+    {
     ImGui::SetNextWindowSize(ImVec2(440.0f, 540.0f), ImGuiCond_Once);
-    ImGui::Begin("Performance Tracker");
+    ImGui::Begin("Performance Tracker", &showPerformanceWindow_);
     {
         float currentFps = ImGui::GetIO().Framerate;
         float frameTimeMs = 1000.0f / (currentFps > 0.1f ? currentFps : 60.0f);
@@ -623,10 +673,24 @@ void DebugUI::Update()
         }
     }
     ImGui::End();
+    } // end showPerformanceWindow_
 
-    if (btEditor_)
+    if (btEditor_ && showBtEditorWindow_)
     {
         btEditor_->Draw();
+    }
+
+    if (effectEditor_)
+    {
+        effectEditor_->Update(1.0f / 60.0f);
+
+        // TODO (3): 下のコメントを外して、____ に Effect Editor 表示フラグ名（showEffectEditor_）を入れよう！
+        // （その下の古い effectEditor_->DrawImGui(); 1行は消すかコメントアウトしよう）
+        if (showEffectEditor_)
+        {
+            effectEditor_->DrawImGui();
+        }
+       
     }
 #endif
 }
@@ -637,6 +701,9 @@ void DebugUI::Finalize()
 #ifdef USE_IMGUI
     if (btEditor_) {
         btEditor_.reset();
+    }
+    if (effectEditor_) {
+        effectEditor_.reset();
     }
 #endif
 }

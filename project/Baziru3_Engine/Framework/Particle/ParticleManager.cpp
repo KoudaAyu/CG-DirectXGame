@@ -1,4 +1,4 @@
-#include"ParticleManager.h"
+﻿#include"ParticleManager.h"
 #include"ParticleEmitter.h"
 #include"Ring.h"
 #include"TextureManager.h"
@@ -81,6 +81,19 @@ void ParticleManager::Initialize(Camera* camera, TextureManager* textureManager)
 
 	// Draw で利用する GPU ハンドルを保持
 	instancingSrvHandleGPU = srvManager->GetGPUDescriptorHandle(instancingSrvIndex_);
+
+	// エフェクトエディタ / CPUパーティクル用の ParticleCS StructuredBuffer (Upload Heap)
+	cpuParticleCsResource_ =
+		dxCommon->CreateBufferResource(dxCommon->GetDevice(), sizeof(ParticleManager::ParticleCS) * kNumMaxInstances);
+	cpuParticleCsResource_->Map(0, nullptr, reinterpret_cast<void**>(&cpuParticleCsData_));
+	std::memset(cpuParticleCsData_, 0, sizeof(ParticleManager::ParticleCS) * kNumMaxInstances);
+	cpuParticleCsSrvIndex_ = srvManager->Allocate();
+	srvManager->CreateSRVForStructuredBuffer(
+		cpuParticleCsSrvIndex_,
+		cpuParticleCsResource_.Get(),
+		kNumMaxInstances,
+		sizeof(ParticleManager::ParticleCS));
+	cpuParticleCsSrvHandleGPU_ = srvManager->GetGPUDescriptorHandle(cpuParticleCsSrvIndex_);
 
 	// === GPU Particle 用リソースと UAV/SRV の作成 (スライド3枚目) ===
 	// 1. パティクル個数分のDEFAULTヒープバッファを作成
@@ -271,6 +284,12 @@ void ParticleManager::Finalize()
         instancingResource->Unmap(0, &writtenRange);
         instanceData = nullptr;
     }
+    if (cpuParticleCsResource_ && cpuParticleCsData_ != nullptr)
+    {
+        D3D12_RANGE writtenRange = { 0, static_cast<SIZE_T>(sizeof(ParticleManager::ParticleCS) * kNumMaxInstances) };
+        cpuParticleCsResource_->Unmap(0, &writtenRange);
+        cpuParticleCsData_ = nullptr;
+    }
 
     
     try
@@ -281,6 +300,10 @@ void ParticleManager::Finalize()
             if (instancingSrvIndex_ >= 3 && instancingSrvIndex_ < SRVManager::kMaxSRVCount)
             {
                 srvManager->Free(instancingSrvIndex_);
+            }
+            if (cpuParticleCsSrvIndex_ >= 3 && cpuParticleCsSrvIndex_ < SRVManager::kMaxSRVCount)
+            {
+                srvManager->Free(cpuParticleCsSrvIndex_);
             }
             if (gpuParticleUavIndex_ >= 3 && gpuParticleUavIndex_ < SRVManager::kMaxSRVCount)
             {
@@ -422,6 +445,11 @@ void ParticleManager::Update(float deltaTime)
 	}
 
 
+	if (cpuParticleCsData_)
+	{
+		std::memset(cpuParticleCsData_, 0, sizeof(ParticleCS) * kNumMaxInstances);
+	}
+
 	auto updateParticleList = [&](std::list<Particle>& targetParticles)
 	{
 		auto it = targetParticles.begin();
@@ -435,13 +463,36 @@ void ParticleManager::Update(float deltaTime)
 				continue;
 			}
 
-			if (writeIndex < kMaxGPUParticles)
+			if (it->usePresetCurve)
 			{
-				++writeIndex;
+				it->velocity.y -= it->gravity * deltaTime;
+				const float t = (it->lifeTime > 0.0f) ? (std::min)(1.0f, (std::max)(0.0f, it->currentTime / it->lifeTime)) : 1.0f;
+				const float s = it->startScale + (it->endScale - it->startScale) * t;
+				it->transform.SetScale({ s, s, s });
+				it->color.x = it->startColor.x + (it->endColor.x - it->startColor.x) * t;
+				it->color.y = it->startColor.y + (it->endColor.y - it->startColor.y) * t;
+				it->color.z = it->startColor.z + (it->endColor.z - it->startColor.z) * t;
+				it->color.w = it->startColor.w + (it->endColor.w - it->startColor.w) * t;
+			}
+			else if (it->lifeTime > 0.0f)
+			{
+				it->color.w = (std::max)(0.0f, 1.0f - (it->currentTime / it->lifeTime));
 			}
 
 			it->transform.SetTranslate(
 				it->transform.GetTranslate() + it->velocity * deltaTime);
+
+			if (writeIndex < kNumMaxInstances && cpuParticleCsData_)
+			{
+				ParticleCS& dst = cpuParticleCsData_[writeIndex];
+				dst.translate = it->transform.GetTranslate();
+				dst.lifeTime = it->lifeTime;
+				dst.scale = it->transform.GetScale();
+				dst.currentTime = it->currentTime;
+				dst.velocity = it->velocity;
+				dst.color = it->color;
+				++writeIndex;
+			}
 
 			++it;
 		}
@@ -455,116 +506,22 @@ void ParticleManager::Update(float deltaTime)
 	updateParticleList(effectParticles);
 	effectInstanceCount_ = writeIndex - effectStart;
 	numInstance = writeIndex;
-
-	// Update CSの実行
-	ID3D12GraphicsCommandList* commandList = dxCommon->GetCommandList().Get();
-
-	D3D12_RESOURCE_BARRIER transitionBarriers[3]{};
-	transitionBarriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	transitionBarriers[0].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	transitionBarriers[0].Transition.pResource = gpuParticleResource_.Get();
-	transitionBarriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-	transitionBarriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-	transitionBarriers[0].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-
-	transitionBarriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	transitionBarriers[1].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	transitionBarriers[1].Transition.pResource = freeCounterResource_.Get();
-	transitionBarriers[1].Transition.StateBefore = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-	transitionBarriers[1].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-	transitionBarriers[1].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-
-	transitionBarriers[2].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	transitionBarriers[2].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	transitionBarriers[2].Transition.pResource = freeListResource_.Get();
-	transitionBarriers[2].Transition.StateBefore = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-	transitionBarriers[2].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-	transitionBarriers[2].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-
-	commandList->ResourceBarrier(3, transitionBarriers);
-
-	SRVManager* srvManager = textureManager_->GetSRVManager();
-	if (srvManager)
-	{
-		srvManager->PreDraw();
-	}
-
-	// 1. EmitParticle CSの実行
-	if (emitPipelineState_ && gpuEmitter_)
-	{
-		commandList->SetComputeRootSignature(emitRootSignature_.Get());
-		commandList->SetPipelineState(emitPipelineState_.Get());
-		commandList->SetComputeRootConstantBufferView(0, gpuEmitter_->GetGPUVirtualAddress());
-		commandList->SetComputeRootConstantBufferView(1, perFrameResource_->GetGPUVirtualAddress());
-		commandList->SetComputeRootDescriptorTable(2, gpuParticleUavHandle_.second);
-		commandList->SetComputeRootDescriptorTable(3, freeCounterUavHandle_.second);
-		commandList->SetComputeRootDescriptorTable(4, freeListUavHandle_.second);
-		commandList->Dispatch(1, 1, 1);
-
-		// UAVバリアを挿入して、Emitの書き込みがUpdateの読み書きと競合するのを防ぐ
-		D3D12_RESOURCE_BARRIER uavBarriers[3]{};
-		uavBarriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-		uavBarriers[0].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-		uavBarriers[0].UAV.pResource = gpuParticleResource_.Get();
-
-		uavBarriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-		uavBarriers[1].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-		uavBarriers[1].UAV.pResource = freeCounterResource_.Get();
-
-		uavBarriers[2].Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-		uavBarriers[2].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-		uavBarriers[2].UAV.pResource = freeListResource_.Get();
-
-		commandList->ResourceBarrier(3, uavBarriers);
-	}
-
-	// 2. UpdateParticle CSの実行
-	commandList->SetComputeRootSignature(updateRootSignature_.Get());
-	commandList->SetPipelineState(updatePipelineState_.Get());
-	commandList->SetComputeRootConstantBufferView(0, perViewResource_->GetGPUVirtualAddress());
-	commandList->SetComputeRootDescriptorTable(1, gpuParticleUavHandle_.second);
-	commandList->SetComputeRootDescriptorTable(2, freeCounterUavHandle_.second);
-	commandList->SetComputeRootDescriptorTable(3, freeListUavHandle_.second);
-	uint32_t groupCount = (kMaxGPUParticles + 1023) / 1024;
-	commandList->Dispatch(groupCount, 1, 1);
-
-
-	transitionBarriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-	transitionBarriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-
-	transitionBarriers[1].Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-	transitionBarriers[1].Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-
-	transitionBarriers[2].Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-	transitionBarriers[2].Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-
-	commandList->ResourceBarrier(3, transitionBarriers);
 }
 
 void ParticleManager::Draw(ID3D12GraphicsCommandList* commandList, const RenderContext& ctx, UINT vertexCount)
 {
-	if (!commandList) return;
-
-	// アーリーアウト: CPUパーティクルモードでアクティブなパーティクルが存在しない場合のみスキップ
-	if (!gpuParticleResource_)
-	{
-		if (GetNumInstance() == 0 && particles.empty() && effectParticles.empty())
-		{
-			return;
-		}
-	}
-
-
+	if (!commandList || numInstance == 0) return;
 
 	// PSOとルートシグネチャをセット
-
 	SetupDraw(commandList);
 
 	// マテリアルCBVとインスタンシング用SRVをセット
 	commandList->SetGraphicsRootConstantBufferView(RootParam::Particle::kMaterial, ctx.materialGPUAddress);
 	
-	// GPUパーティクル用の SRV をルートパラメーターにバインド
-	commandList->SetGraphicsRootDescriptorTable(RootParam::Particle::kInstancing, gpuParticleSrvHandle_.second);
+	// エフェクトエディタ / CPUパーティクル用の SRV をルートパラメーターにバインド
+	commandList->SetGraphicsRootDescriptorTable(
+		RootParam::Particle::kInstancing,
+		(cpuParticleCsSrvHandleGPU_.ptr != 0) ? cpuParticleCsSrvHandleGPU_ : gpuParticleSrvHandle_.second);
 
 	// テクスチャ
 	if (ctx.textureHandle.ptr != 0)
@@ -603,8 +560,7 @@ void ParticleManager::Draw(ID3D12GraphicsCommandList* commandList, const RenderC
 		vc = (ring_ && ring_->GetVertexCount() > 0) ? ring_->GetVertexCount() : 6u;
 	}
 
-	commandList->DrawInstanced(vc, kMaxGPUParticles, 0, 0);
-
+	commandList->DrawInstanced(vc, numInstance, 0, 0);
 }
 
 ParticleManager::Particle ParticleManager::MakeNewParticles(std::mt19937& randomEngine, const Vector3& translate)
