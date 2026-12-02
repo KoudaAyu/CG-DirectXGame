@@ -81,6 +81,7 @@
     <ClCompile Include="Application\Scene\GameScene\EnvironmentSystem.cpp" />
     <ClCompile Include="Application\Scene\GameScene\CharacterEffectController.cpp" />
     <ClCompile Include="Application\Scene\GameScene\LootSystem.cpp" />
+    <ClCompile Include="Application\Scene\GameScene\RaidStats.cpp" />
     <ClCompile Include="Application\Scene\GameScene\GamePlayHUD.cpp" />
     <ClCompile Include="Application\Scene\GameScene\Target.cpp" />
     <ClCompile Include="Application\Scene\GameScene\TutorialSign.cpp" />

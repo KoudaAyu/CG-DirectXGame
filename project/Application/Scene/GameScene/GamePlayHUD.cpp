@@ -3394,13 +3394,23 @@ namespace
         dl->AddRectFilled(UIVec2(viewX, viewY), UIVec2(viewX + viewW, viewY + viewH), RD::kForestBgCol, RD::kCanvasRounding);
         dl->AddRect(UIVec2(viewX, viewY), UIVec2(viewX + viewW, viewY + viewH), RD::kCanvasBorderCol, RD::kCanvasRounding, UIDrawFlags_None, RD::kCanvasBorderThick);
 
+        const auto& stageCfg  = RaidStats::GetInstance().stageConfig;
+        const bool isWideStage = !stageCfg.TutorialSigns;
+        const float mapMargin  = isWideStage ? 6.0f : 2.0f;
+        const float worldMinX  = (stageCfg.arenaMax.x > stageCfg.arenaMin.x) ? (stageCfg.arenaMin.x - mapMargin) : RD::kWorldMinX;
+        const float worldMaxX  = (stageCfg.arenaMax.x > stageCfg.arenaMin.x) ? (stageCfg.arenaMax.x + mapMargin) : RD::kWorldMaxX;
+        const float worldMinZ  = (stageCfg.arenaMax.z > stageCfg.arenaMin.z) ? (stageCfg.arenaMin.z - mapMargin) : RD::kWorldMinZ;
+        const float worldMaxZ  = (stageCfg.arenaMax.z > stageCfg.arenaMin.z) ? (stageCfg.arenaMax.z + mapMargin) : RD::kWorldMaxZ;
+        const float worldSpanX = (std::max)(1.0f, worldMaxX - worldMinX);
+        const float worldSpanZ = (std::max)(1.0f, worldMaxZ - worldMinZ);
+
         const float pad        = RD::kMapInnerPad * uiScale;
-        const float ppm        = (std::min)((viewW - pad * 2.0f) / RD::kWorldSpanX, (viewH - pad * 2.0f) / RD::kWorldSpanZ);
-        const float mapOriginX = viewX + (viewW - RD::kWorldSpanX * ppm) * 0.5f;
-        const float mapOriginY = viewY + (viewH - RD::kWorldSpanZ * ppm) * 0.5f;
+        const float ppm        = (std::min)((viewW - pad * 2.0f) / worldSpanX, (viewH - pad * 2.0f) / worldSpanZ);
+        const float mapOriginX = viewX + (viewW - worldSpanX * ppm) * 0.5f;
+        const float mapOriginY = viewY + (viewH - worldSpanZ * ppm) * 0.5f;
 
         auto toMap = [&](float wx, float wz) -> UIVec2 {
-            return UIVec2(mapOriginX + (wx - RD::kWorldMinX) * ppm, mapOriginY + (RD::kWorldMaxZ - wz) * ppm);
+            return UIVec2(mapOriginX + (wx - worldMinX) * ppm, mapOriginY + (worldMaxZ - wz) * ppm);
         };
 
         auto fillWorldConvex = [&](const Vector2* pts, int count, uint32_t col) {
@@ -3418,34 +3428,46 @@ namespace
         dl->PushClipRect(UIVec2(viewX + RD::kClipInset, viewY + RD::kClipInset),
                          UIVec2(viewX + viewW - RD::kClipInset, viewY + viewH - RD::kClipInset), true);
 
-        // 1. 戦術グリッド線 (10m間隔)
-        for (float gx = RD::kGridMinX; gx <= RD::kGridMaxX; gx += RD::kGridStep)
+        // 1. 戦術グリッド線（広域ステージは20m間隔、標準ステージは10m間隔）
+        const float gridStep = isWideStage ? 20.0f : RD::kGridStep;
+        const float gridStartX = std::ceil(worldMinX / gridStep) * gridStep;
+        const float gridStartZ = std::ceil(worldMinZ / gridStep) * gridStep;
+        for (float gx = gridStartX; gx <= worldMaxX; gx += gridStep)
         {
-            dl->AddLine(toMap(gx, RD::kWorldMinZ), toMap(gx, RD::kWorldMaxZ), RD::kGridLineCol, RD::kGridLineThick);
+            dl->AddLine(toMap(gx, worldMinZ), toMap(gx, worldMaxZ), RD::kGridLineCol, RD::kGridLineThick);
         }
-        for (float gz = RD::kGridMinZ; gz <= RD::kGridMaxZ; gz += RD::kGridStep)
+        for (float gz = gridStartZ; gz <= worldMaxZ; gz += gridStep)
         {
-            dl->AddLine(toMap(RD::kWorldMinX, gz), toMap(RD::kWorldMaxX, gz), RD::kGridLineCol, RD::kGridLineThick);
-        }
-
-        // 2. 非矩形・非対称マルチウイング要塞の内部プレイアブル床面シルエット描画（厳密凸分割）
-        for (const auto& poly : RD::kFloorPolys)
-        {
-            const uint32_t col = (poly.tone == MapFloorTone::Vault) ? RD::kFloorVaultCol
-                               : (poly.tone == MapFloorTone::Helipad) ? RD::kFloorHelipadCol
-                               : RD::kFloorStandardCol;
-            fillWorldConvex(poly.points, poly.count, col);
+            dl->AddLine(toMap(worldMinX, gz), toMap(worldMaxX, gz), RD::kGridLineCol, RD::kGridLineThick);
         }
 
-        // 3. 中央河川 (Z = 27.5..32.5) ＆ 東西2本の橋 (X = -14.0, +14.0)
+        // 2. プレイアブル床面シルエット描画
+        if (!isWideStage)
         {
-            const UIVec2 rMin = toMap(RD::kWorldMinX, GameConfig::Environment::kRiverZMax);
-            const UIVec2 rMax = toMap(RD::kWorldMaxX, GameConfig::Environment::kRiverZMin);
+            for (const auto& poly : RD::kFloorPolys)
+            {
+                const uint32_t col = (poly.tone == MapFloorTone::Vault) ? RD::kFloorVaultCol
+                                   : (poly.tone == MapFloorTone::Helipad) ? RD::kFloorHelipadCol
+                                   : RD::kFloorStandardCol;
+                fillWorldConvex(poly.points, poly.count, col);
+            }
+        }
+        else
+        {
+            dl->AddRectFilled(toMap(stageCfg.arenaMin.x, stageCfg.arenaMax.z),
+                              toMap(stageCfg.arenaMax.x, stageCfg.arenaMin.z),
+                              RD::kFloorStandardCol);
+        }
+
+        // 3. 中央河川 (Z = 27.5..32.5) ＆ ステージ内の全橋 (stage_layout.json由来)
+        {
+            const UIVec2 rMin = toMap(worldMinX, GameConfig::Environment::kRiverZMax);
+            const UIVec2 rMax = toMap(worldMaxX, GameConfig::Environment::kRiverZMin);
             dl->AddRectFilled(rMin, rMax, RD::kRiverFillCol);
             dl->AddLine(UIVec2(rMin.x, rMin.y), UIVec2(rMax.x, rMin.y), RD::kRiverEdgeCol, RD::kRiverEdgeThick);
             dl->AddLine(UIVec2(rMin.x, rMax.y), UIVec2(rMax.x, rMax.y), RD::kRiverEdgeCol, RD::kRiverEdgeThick);
 
-            for (float bx : RD::kBridgeCenterXs)
+            for (float bx : stageCfg.bridgeCenterXList)
             {
                 const UIVec2 bMin = toMap(bx - RD::kBridgeHalfW, RD::kBridgeMaxZ);
                 const UIVec2 bMax = toMap(bx + RD::kBridgeHalfW, RD::kBridgeMinZ);
@@ -3500,14 +3522,23 @@ namespace
             }
         }
 
-        // 4B. 非矩形要塞の外郭境界ライン（橋の開口部を開けつつ複雑なステージ形状が一瞬で視認できる戦術ブループリント枠線）
+        // 4B. 外郭境界ライン
         {
             const uint32_t borderCol = UI_COL32(RD::kBorderR, RD::kBorderG, RD::kBorderB,
                                                 showZoneLabels ? RD::kBorderAlphaFull : RD::kBorderAlphaMini);
             const float borderThk = (showZoneLabels ? RD::kBorderThickFull : RD::kBorderThickMini) * uiScale;
-            for (const auto& line : RD::kBorderLines)
+            if (!isWideStage)
             {
-                strokeWorldOpen(line.points, line.count, borderCol, borderThk);
+                for (const auto& line : RD::kBorderLines)
+                {
+                    strokeWorldOpen(line.points, line.count, borderCol, borderThk);
+                }
+            }
+            else
+            {
+                dl->AddRect(toMap(stageCfg.arenaMin.x, stageCfg.arenaMax.z),
+                            toMap(stageCfg.arenaMax.x, stageCfg.arenaMin.z),
+                            borderCol, 0.0f, UIDrawFlags_None, borderThk);
             }
         }
 
@@ -3634,17 +3665,33 @@ namespace
         if (showZoneLabels)
         {
             const float lblFont = MM::kZoneLabelFont * uiScale;
-            for (const auto& zl : MM::kZoneLabels)
-            {
-                const char* txt = AsUtf8(zl.label);
-                const UIVec2 lp = toMap(zl.worldX, zl.worldZ);
+            auto drawLabel = [&](float wx, float wz, uint32_t col, const char8_t* label) {
+                const char* txt = AsUtf8(label);
+                const UIVec2 lp = toMap(wx, wz);
                 const UIVec2 sz = MeasureSharpText(UIFontRole::SubBoldJP, lblFont, txt);
                 const float bx  = std::round(lp.x - sz.x * 0.5f - MM::kZoneLabelHalfPadX * uiScale);
                 const float by  = std::round(lp.y - sz.y * 0.5f - MM::kZoneLabelHalfPadY * uiScale);
                 dl->AddRectFilled(UIVec2(bx, by),
                                   UIVec2(bx + sz.x + MM::kZoneLabelPadW * uiScale, by + sz.y + MM::kZoneLabelPadH * uiScale),
                                   MM::kZoneLabelBg, MM::kZoneLabelRound);
-                DrawShadowedTextAligned(dl, UIFontRole::SubBoldJP, lblFont, lp.x, lp.y, zl.color, txt, HudTextAlign::Center);
+                DrawShadowedTextAligned(dl, UIFontRole::SubBoldJP, lblFont, lp.x, lp.y, col, txt, HudTextAlign::Center);
+            };
+            if (!isWideStage)
+            {
+                for (const auto& zl : MM::kZoneLabels)
+                {
+                    drawLabel(zl.worldX, zl.worldZ, zl.color, zl.label);
+                }
+            }
+            else
+            {
+                drawLabel(0.0f,   -20.0f, UI_COL32(215, 232, 240, 235), u8"南側展開拠点");
+                drawLabel(-82.0f,   0.0f, UI_COL32(215, 232, 240, 235), u8"西キャンプ");
+                drawLabel(82.0f,    0.0f, UI_COL32(215, 232, 240, 235), u8"東港湾施設");
+                drawLabel(-75.0f,  95.0f, UI_COL32(235, 205, 130, 235), u8"北西レーダー基地");
+                drawLabel(80.0f,  115.0f, UI_COL32(235, 205, 130, 235), u8"北東物資倉庫");
+                drawLabel(0.0f,   184.0f, UI_COL32(255, 120, 110, 245), u8"北部司令部 (BOSS)");
+                drawLabel(ctx.extractionGoalPos.x, ctx.extractionGoalPos.z + 10.0f, UI_COL32(110, 255, 175, 245), u8"脱出LZ");
             }
         }
 

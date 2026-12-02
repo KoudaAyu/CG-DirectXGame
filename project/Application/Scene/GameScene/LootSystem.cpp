@@ -211,6 +211,54 @@ namespace
 void LootSystem::Initialize()
 {
     props_.clear();
+
+    const auto& stageCrates = RaidStats::GetInstance().stageConfig.lootCrates;
+    if (!stageCrates.empty())
+    {
+        props_.reserve(stageCrates.size());
+        for (const auto& sc : stageCrates)
+        {
+            LootableProp crate;
+            crate.position = sc.position;
+            crate.isBreakableCrate = true;
+            crate.crateHp = crate.maxCrateHp = 3;
+            crate.maxSearchTime = kDefaultSearchDuration;
+
+            if (sc.name.find("Gold") != std::string::npos || sc.name.find("Warden") != std::string::npos)
+            {
+                crate.name = reinterpret_cast<const char*>(u8"黄金アヒル像");
+                crate.type = LootType::GoldDuck;
+                crate.value = kGoldDuckValue;
+                crate.maxSearchTime = kDefaultSearchDuration + 0.35f;
+            }
+            else if (sc.name.find("Medkit") != std::string::npos || sc.name.find("Trauma") != std::string::npos)
+            {
+                crate.name = reinterpret_cast<const char*>(u8"医療キット");
+                crate.type = LootType::Medkit;
+                crate.value = 1;
+            }
+            else if (sc.name.find("Ammo") != std::string::npos || sc.name.find("Supply") != std::string::npos)
+            {
+                crate.name = reinterpret_cast<const char*>(u8"弾薬箱");
+                crate.type = LootType::AmmoBox;
+                crate.value = kAmmoBoxSupplyCount;
+                if (sc.name.find("StarterAmmo") != std::string::npos)
+                {
+                    crate.crateHp = crate.maxCrateHp = 2;
+                    crate.maxSearchTime = 1.0f;
+                }
+            }
+            else
+            {
+                crate.name = reinterpret_cast<const char*>(u8"現金ケース");
+                crate.type = LootType::Roubles;
+                crate.value = 15000;
+            }
+            props_.push_back(crate);
+        }
+        return;
+    }
+
     props_.reserve(kInitialCrates.size());
 
     for (const auto& spec : kInitialCrates)

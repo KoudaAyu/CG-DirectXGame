@@ -1,1 +1,8 @@
-{}
+{
+    "C_Cpp.intelliSenseEngine": "disabled",
+    "clangd.path": "C:\\Users\\k024g\\AppData\\Roaming\\Antigravity IDE\\User\\globalStorage\\llvm-vs-code-extensions.vscode-clangd\\install\\23.1.0\\clangd_23.1.0\\bin\\clangd.exe",
+    "clangd.arguments": [
+        "--background-index",
+        "--compile-commands-dir=${workspaceFolder}"
+    ]
+}

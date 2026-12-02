@@ -22,6 +22,7 @@
 #include "Application/Config/AppDebugConfig.h"
 #include "Application/Config/AppFastObjLoader.h"
 #include "Application/Transition/StingerTransition.h"
+#include "Application/UI/TacticalUICanvas.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -1388,8 +1389,71 @@ void TitleScene::UpdateStartAndTransition(float deltaTime)
 			TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", Timing::kStartUiClickVolume);
 		}
 
+		// ステージ選択カード領域計算（描画・マウスクリック共通）
+		float sw = 1280.0f;
+		float sh = 720.0f;
+		UIVec2 mousePos(-9999.0f, -9999.0f);
+		if (TacticalUICanvas* ui = TacticalUICanvas::GetInstance())
+		{
+			const UIVec2 ds = ui->GetDisplaySize();
+			if (ds.x > 1.0f && ds.y > 1.0f) { sw = ds.x; sh = ds.y; }
+			mousePos = ui->GetMousePos();
+		}
+		const float sx = sw / 1280.0f;
+		const float sy = sh / 720.0f;
+		const float cardY0 = 465.0f * sy;
+		const float cardY1 = 568.0f * sy;
+		const float card1X0 = 48.0f * sx;
+		const float card1X1 = 278.0f * sx;
+		const float card2X0 = 292.0f * sx;
+		const float card2X1 = 528.0f * sx;
+
+		const bool hoverCard1 = (mousePos.x >= card1X0 && mousePos.x <= card1X1 && mousePos.y >= cardY0 && mousePos.y <= cardY1);
+		const bool hoverCard2 = (mousePos.x >= card2X0 && mousePos.x <= card2X1 && mousePos.y >= cardY0 && mousePos.y <= cardY1);
+		const bool leftClicked = mouseInput_.TriggerButton(Timing::kLeftMouseButton);
+		bool clickedStageCard = false;
+
+		if (leftClicked && hoverCard1)
+		{
+			RaidStats::GetInstance().State_StageSelect = StageSelect::Tutorial;
+			RaidStats::GetInstance().autoDemoMode = false;
+			TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", Timing::kStartUiClickVolume);
+			clickedStageCard = true;
+		}
+		else if (leftClicked && hoverCard2)
+		{
+			RaidStats::GetInstance().State_StageSelect = StageSelect::MainRaid;
+			RaidStats::GetInstance().autoDemoMode = false;
+			TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", Timing::kStartUiClickVolume);
+			clickedStageCard = true;
+		}
+
+		const bool selectStage1Key = input_ && (
+			input_->TriggerKey(DIK_1) || input_->TriggerKey(DIK_NUMPAD1) ||
+			input_->TriggerKey(DIK_LEFT) || input_->TriggerKey(DIK_A));
+		const bool selectStage2Key = input_ && (
+			input_->TriggerKey(DIK_2) || input_->TriggerKey(DIK_NUMPAD2) ||
+			input_->TriggerKey(DIK_RIGHT) || input_->TriggerKey(DIK_D));
+
+		if (selectStage1Key)
+		{
+			RaidStats::GetInstance().State_StageSelect = StageSelect::Tutorial;
+			RaidStats::GetInstance().autoDemoMode = false;
+			TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", Timing::kStartUiClickVolume);
+		}
+		else if (selectStage2Key)
+		{
+			RaidStats::GetInstance().State_StageSelect = StageSelect::MainRaid;
+			RaidStats::GetInstance().autoDemoMode = false;
+			TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", Timing::kStartUiClickVolume);
+		}
+
 		const bool manualStart = (input_ && (input_->TriggerKey(DIK_SPACE) || input_->TriggerKey(DIK_RETURN)))
-			|| mouseInput_.TriggerButton(Timing::kLeftMouseButton);
+			|| (leftClicked && !clickedStageCard);
+		if (manualStart)
+		{
+			RaidStats::GetInstance().autoDemoMode = false;
+		}
 		const bool autoAttractStart = RaidStats::GetInstance().autoDemoMode && (sIntroTimer >= Timing::kIntroDuration + 2.5f);
 		const bool pressed = manualStart || autoAttractStart;
 		if (pressed && !sLogoLanded)
@@ -2174,6 +2238,69 @@ void TitleScene::Draw(SceneRenderRequests& renderRequests)
 			appParticleManager_->Draw(pctx);
 		}
 		if (spriteManager_) spriteManager_->DrawAll(base, camera_, &sprites_);
+
+		// ステージ選択UI（TacticalUICanvas ネイティブ描画：ImGui非依存）
+		if (!isStarting_)
+		{
+			if (TacticalUICanvas* ui = TacticalUICanvas::GetInstance())
+			{
+				TacticalDrawList* dl = ui->GetForegroundDrawList();
+				const UIVec2 ds = ui->GetDisplaySize();
+				const float sw = (ds.x > 1.0f) ? ds.x : 1280.0f;
+				const float sh = (ds.y > 1.0f) ? ds.y : 720.0f;
+				const float sx = sw / 1280.0f;
+				const float sy = sh / 720.0f;
+				const float uScale = (std::min)(sx, sy);
+
+				const TacticalFont* fontSub  = ui->GetFont(UIFontRole::SubBoldJP);
+				const TacticalFont* fontBody = ui->GetFont(UIFontRole::DefaultJP);
+
+				const bool isMainRaid = (RaidStats::GetInstance().State_StageSelect == StageSelect::MainRaid);
+				const float headerY = 436.0f * sy;
+				dl->AddText(fontSub, 15.0f * uScale, UIVec2(50.0f * sx, headerY),
+					UI_COL32(235, 220, 175, 240),
+					reinterpret_cast<const char*>(u8"OPERATION SELECT  [1 / 2・A / D・クリックで切替]"));
+
+				auto drawStageCard = [&](float x0, float y0, float x1, float y1, bool selected,
+					const char8_t* tag, const char8_t* title, const char8_t* info, const char8_t* desc)
+				{
+					const uint32_t bgCol = selected ? UI_COL32(26, 36, 30, 225) : UI_COL32(14, 18, 22, 185);
+					const uint32_t bdCol = selected ? UI_COL32(245, 198, 72, 255) : UI_COL32(110, 128, 138, 170);
+					const float bdThick  = (selected ? 2.6f : 1.2f) * uScale;
+					dl->AddRectFilled(UIVec2(x0, y0), UIVec2(x1, y1), bgCol, 6.0f * uScale);
+					dl->AddRect(UIVec2(x0, y0), UIVec2(x1, y1), bdCol, 6.0f * uScale, UIDrawFlags_None, bdThick);
+
+					if (selected)
+					{
+						dl->AddRectFilled(UIVec2(x0, y0), UIVec2(x0 + 5.0f * sx, y1), UI_COL32(245, 198, 72, 255), 2.0f * uScale);
+					}
+
+					const uint32_t tagCol   = selected ? UI_COL32(255, 214, 92, 255) : UI_COL32(150, 170, 180, 210);
+					const uint32_t titleCol = selected ? UI_COL32(255, 255, 255, 255) : UI_COL32(195, 208, 215, 215);
+					const uint32_t infoCol  = selected ? UI_COL32(130, 235, 180, 245) : UI_COL32(145, 165, 172, 200);
+					const uint32_t descCol  = selected ? UI_COL32(220, 228, 232, 235) : UI_COL32(150, 160, 168, 185);
+
+					dl->AddText(fontSub,  13.0f * uScale, UIVec2(x0 + 14.0f * sx, y0 + 10.0f * sy), tagCol,   reinterpret_cast<const char*>(tag));
+					dl->AddText(fontSub,  17.0f * uScale, UIVec2(x0 + 14.0f * sx, y0 + 29.0f * sy), titleCol, reinterpret_cast<const char*>(title));
+					dl->AddText(fontBody, 13.0f * uScale, UIVec2(x0 + 14.0f * sx, y0 + 54.0f * sy), infoCol,  reinterpret_cast<const char*>(info));
+					dl->AddText(fontBody, 12.0f * uScale, UIVec2(x0 + 14.0f * sx, y0 + 75.0f * sy), descCol,  reinterpret_cast<const char*>(desc));
+				};
+
+				drawStageCard(
+					48.0f * sx, 465.0f * sy, 278.0f * sx, 568.0f * sy, !isMainRaid,
+					!isMainRaid ? u8"> [1] STAGE 01 (SELECTED)" : u8"[1] STAGE 01",
+					u8"TRAINING OUTPOST",
+					u8"65m x 78m / 敵3体 / ★☆☆",
+					u8"基本操作と脱出を学ぶ訓練拠点");
+
+				drawStageCard(
+					292.0f * sx, 465.0f * sy, 528.0f * sx, 568.0f * sy, isMainRaid,
+					isMainRaid ? u8"> [2] STAGE 02 (SELECTED)" : u8"[2] STAGE 02",
+					u8"NORTHERN EXPANSE",
+					u8"243m x 268m / 敵19体+BOSS / ★★★",
+					u8"橋4本と広大な北部要塞レイド");
+			}
+		}
 	}
 
 	renderRequests.sceneDrawn = true;

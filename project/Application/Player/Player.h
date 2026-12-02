@@ -39,6 +39,10 @@ public:
     static constexpr float kStaminaRegenRate              = GameConfig::Player::kStaminaRegenRate;
     static constexpr float kMoveSpeed                     = GameConfig::Player::kMoveSpeed;
     static constexpr float kHolsterSpeedMultiplier        = GameConfig::Player::kHolsterSpeedMultiplier;
+    static constexpr float kSprintSpeedMultiplier         = GameConfig::Player::kSprintSpeedMultiplier;
+    static constexpr float kSprintHolsterBonusMultiplier  = GameConfig::Player::kSprintHolsterBonusMultiplier;
+    static constexpr float kSprintStaminaCostPerSec       = GameConfig::Player::kSprintStaminaCostPerSec;
+    static constexpr float kSprintResumeStamina           = GameConfig::Player::kSprintResumeStamina;
     static constexpr float kInvincibilityDuration         = GameConfig::Player::kInvincibilityDuration;
     static constexpr float kHitFlashDuration              = GameConfig::Player::kHitFlashDuration;
     static constexpr float kBulletSpeed                   = GameConfig::Combat::kBulletSpeed;
@@ -134,6 +138,8 @@ public:
     float GetMaxStamina() const { return maxStamina_; }
     float GetStaminaRatio() const { return maxStamina_ > 0.0f ? stamina_ / maxStamina_ : 0.0f; }
     bool IsDodging() const { return isDodging_; }
+    bool IsSprinting() const { return isSprinting_; }
+    bool IsSprintExhausted() const { return isSprintExhausted_; }
     bool IsMoving() const { return isMoving_; }
     float GetDodgeTimer() const { return dodgeTimer_; }
     float GetDodgeDuration() const { return kDodgeDuration; }
@@ -172,6 +178,7 @@ private:
     void UpdateActionStates(float deltaTime, const MouseInput* mouseInput);
     void UpdateDamageVisualTimers(float deltaTime);
     bool UpdateDodgeAndMovement(float deltaTime, float frameScale);
+    void UpdateSprint(float deltaTime, bool isMoving);
     void CancelReloadWithNotify();
     void ApplyWeaponTransforms(const Vector3& riflePos, const Vector3& rifleRot, const Vector3& magPos, const Vector3& magRot, const Vector3& scale);
     void UpdateSpread(float deltaTime, bool isMoving);
@@ -253,8 +260,10 @@ private:
     bool isHealing_ = false;
     float healTimer_ = 0.0f;
 
-    // --- 回避 & スタミナ ---
+    // --- 回避 & スタミナ & ダッシュ ---
     bool isDodging_ = false;
+    bool isSprinting_ = false;
+    bool isSprintExhausted_ = false;
     float dodgeTimer_ = 0.0f;
     Vector3 dodgeDirection_ = { 0.0f, 0.0f, 1.0f };
     float stamina_ = kDefaultMaxStamina;

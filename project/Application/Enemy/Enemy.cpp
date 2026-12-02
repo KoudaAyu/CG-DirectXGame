@@ -1,5 +1,6 @@
 #include "Enemy.h"
 #include "../Player/DuckPartRig.h"
+#include "../Scene/GameScene/RaidStats.h"
 #include "Object3d.h"
 #include "Object3dCom.h"
 #include "TextureManager.h"
@@ -31,13 +32,13 @@ namespace
 
 bool Enemy::IsWalkableArenaPos(const Vector3& pos, float agentRadius)
 {
-    if (pos.x < kArenaMinX || pos.x > kArenaMaxX || pos.z < kArenaMinZ || pos.z > kArenaMaxZ)
+    const auto& cfg = RaidStats::GetInstance().stageConfig;
+    if (pos.x < cfg.arenaMin.x || pos.x > cfg.arenaMax.x || pos.z < cfg.arenaMin.z || pos.z > cfg.arenaMax.z)
     {
         return false;
     }
-    // 川（東西2つの木造トラス橋 X = -14.0 / +14.0 以外で Z: 27.3..32.7）への落下防止
-    const bool onBridge = (std::abs(pos.x + kBridgeCenterAbsX) <= kBridgeHalfWidth) ||
-                          (std::abs(pos.x - kBridgeCenterAbsX) <= kBridgeHalfWidth);
+    // 川（ステージ内の全木造トラス橋以外で Z: 27.3..32.7）への落下防止
+    const bool onBridge = cfg.IsOnBridgeX(pos.x, kBridgeHalfWidth);
     if (pos.z > kRiverMinZ && pos.z < kRiverMaxZ && !onBridge)
     {
         return false;

@@ -1,5 +1,6 @@
 #include "CharacterEffectController.h"
 #include "GamePlayScene.h"
+#include "RaidStats.h"
 #include "Application/Audio/TacticalAudio.h"
 #include "Application/Config/GameConfig.h"
 #include "Application/Particle/AppParticleManager.h"
@@ -70,11 +71,11 @@ namespace
 
 	GroundSurface ClassifyGroundSurface(const Vector3& pos)
 	{
-		if (pos.z >= kBridgeZMin && pos.z <= kBridgeZMax &&
-			(std::abs(pos.x + kBridgeCenterAbsX) <= kBridgeHalfWidth || std::abs(pos.x - kBridgeCenterAbsX) <= kBridgeHalfWidth))
+		const auto& cfg = RaidStats::GetInstance().stageConfig;
+		if (pos.z >= kBridgeZMin && pos.z <= kBridgeZMax && cfg.IsOnBridgeX(pos.x, kBridgeHalfWidth))
 			return GroundSurface::Bridge;
-		const float dxPad = pos.x - GameConfig::Environment::kExtractionPadPosition.x;
-		const float dzPad = pos.z - GameConfig::Environment::kExtractionPadPosition.z;
+		const float dxPad = pos.x - cfg.extractionPos.x;
+		const float dzPad = pos.z - cfg.extractionPos.z;
 		if ((dxPad * dxPad + dzPad * dzPad <= kExtractionPadRadiusSq) || (pos.x * pos.x + pos.z * pos.z <= kSpawnPadRadiusSq))
 			return GroundSurface::Helipad;
 		return GroundSurface::Dirt;
@@ -211,7 +212,7 @@ void CharacterEffectController::UpdatePlayerEffects(float deltaTime)
 		if (scene_->player_->ConsumeFootstepDust(footstepPos))
 		{
 			auto& rng = scene_->particleManager->GetRandomEngine();
-			const bool isSprint = scene_->player_->IsWeaponHolstered();
+			const bool isSprint = scene_->player_->IsWeaponHolstered() || scene_->player_->IsSprinting();
 			const GroundSurface surface = ClassifyGroundSurface(footstepPos);
 			const float stepVol = isSprint ? kSprintStepVolume : kWalkStepVolume;
 

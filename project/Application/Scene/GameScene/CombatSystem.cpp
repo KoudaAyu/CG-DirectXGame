@@ -1,6 +1,7 @@
 #include "CombatSystem.h"
 #include "CombatTuning.h"
 #include "GamePlayScene.h"
+#include "RaidStats.h"
 #include "../../Player/Player.h"
 #include "../../Enemy/Enemy.h"
 #include "../../Enemy/MovingEnemy.h"
@@ -46,12 +47,11 @@ namespace
 		return right;
 	}
 
-	// 東西2つの木造トラス橋デッキ上かどうかを判定
+	// ステージ内の全木造トラス橋デッキ上かどうかを判定
 	bool IsOnWoodenBridgeDeck(const Vector3& pos)
 	{
 		return pos.z >= BridgeDeck::kMinZ && pos.z <= BridgeDeck::kMaxZ &&
-			(std::abs(pos.x + BridgeDeck::kBridgeCenterX) <= BridgeDeck::kDeckHalfWidth ||
-			 std::abs(pos.x - BridgeDeck::kBridgeCenterX) <= BridgeDeck::kDeckHalfWidth);
+			RaidStats::GetInstance().stageConfig.IsOnBridgeX(pos.x, BridgeDeck::kDeckHalfWidth);
 	}
 
 	bool HasBallisticResource(const char* filename)
@@ -527,8 +527,9 @@ void CombatSystem::UpdateShellCasings(float deltaTime)
 						Casing::kBounceSeVolume, Casing::kBounceSeMinDist, Casing::kBounceSeMaxDist,
 						Casing::kBounceSeCooldownMs, "casing_bounce");
 
-					const float dxPad = it->pos.x - GameConfig::Environment::kExtractionPadPosition.x;
-					const float dzPad = it->pos.z - GameConfig::Environment::kExtractionPadPosition.z;
+					const Vector3& extPadPos = RaidStats::GetInstance().stageConfig.extractionPos;
+					const float dxPad = it->pos.x - extPadPos.x;
+					const float dzPad = it->pos.z - extPadPos.z;
 					const bool onHardPad = (dxPad * dxPad + dzPad * dzPad <= kExtractionPadRadSq) ||
 						(it->pos.x * it->pos.x + it->pos.z * it->pos.z <= kOriginPadRadSq);
 

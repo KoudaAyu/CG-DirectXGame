@@ -207,6 +207,8 @@ void Player::Reset()
     isDodging_ = prevSpacePressed_ = false;
     dodgeTimer_ = 0.0f;
     dodgeDirection_ = { 0.0f, 0.0f, 1.0f };
+    isSprinting_ = false;
+    isSprintExhausted_ = false;
     stamina_ = maxStamina_ = kDefaultMaxStamina;
 
     currentSpread_ = recoilHeat_ = recoilKickVisual_ = 0.0f;
@@ -450,6 +452,7 @@ bool Player::UpdateDodgeAndMovement(float deltaTime, float frameScale)
     if (isSpaceTriggered && stamina_ >= kDodgeStaminaCost)
     {
         isDodging_ = true;
+        isSprinting_ = false;
         dodgeTimer_ = kDodgeDuration;
         stamina_ -= kDodgeStaminaCost;
         if (isReloading_) CancelReloadWithNotify();
@@ -461,15 +464,52 @@ bool Player::UpdateDodgeAndMovement(float deltaTime, float frameScale)
         return true;
     }
 
+    UpdateSprint(deltaTime, isMoving);
+
     if (lenSq > 0.0f)
     {
         // F7自動デモ中は審査員がパーティクルをじっくり追えるよう 0.78倍 の落ち着いた歩調にする
         const float demoSpeedScale = demoCtrl_.active ? 0.78f : 1.0f;
-        const float effectiveSpeed = kMoveSpeed * (isWeaponHolstered_ ? kHolsterSpeedMultiplier : 1.0f) * demoSpeedScale;
+        float speedMul = isWeaponHolstered_ ? kHolsterSpeedMultiplier : 1.0f;
+        if (isSprinting_)
+        {
+            speedMul = isWeaponHolstered_
+                ? (kSprintSpeedMultiplier * kSprintHolsterBonusMultiplier)
+                : kSprintSpeedMultiplier;
+        }
+        const float effectiveSpeed = kMoveSpeed * speedMul * demoSpeedScale;
         position_.x += moveDir.x * effectiveSpeed * frameScale;
         position_.z += moveDir.z * effectiveSpeed * frameScale;
     }
     return isMoving;
+}
+
+void Player::UpdateSprint(float deltaTime, bool isMoving)
+{
+    if (isSprintExhausted_ && stamina_ >= kSprintResumeStamina)
+    {
+        isSprintExhausted_ = false;
+    }
+
+    const bool textCaptured = AppDebugState::IsImGuiCapturingTextInput();
+    const bool shiftHeld = !demoCtrl_.active && !textCaptured && IsAppKeyDown(VK_LSHIFT);
+    const bool canSprint = shiftHeld && isMoving && !isDodging_ && !isReloading_ && !isHealing_ && !isSprintExhausted_ && (stamina_ > 0.0f);
+
+    if (canSprint)
+    {
+        isSprinting_ = true;
+        stamina_ -= kSprintStaminaCostPerSec * deltaTime;
+        if (stamina_ <= 0.0f)
+        {
+            stamina_ = 0.0f;
+            isSprinting_ = false;
+            isSprintExhausted_ = true;
+        }
+    }
+    else
+    {
+        isSprinting_ = false;
+    }
 }
 
 void Player::Update(float deltaTime, MouseInput* mouseInput)
@@ -481,9 +521,11 @@ void Player::Update(float deltaTime, MouseInput* mouseInput)
     UpdateActionStates(deltaTime, mouseInput);
     UpdateDamageVisualTimers(deltaTime);
 
-    if (!isDodging_ && !isDead_) stamina_ = (std::min)(maxStamina_, stamina_ + kStaminaRegenRate * deltaTime);
-
     const bool isMoving = UpdateDodgeAndMovement(deltaTime, frameScale);
+    if (!isDodging_ && !isSprinting_ && !isDead_)
+    {
+        stamina_ = (std::min)(maxStamina_, stamina_ + kStaminaRegenRate * deltaTime);
+    }
     isMoving_ = isMoving;
     UpdateReticleRecoil(deltaTime);
     UpdateSpread(deltaTime, isMoving);
@@ -510,7 +552,7 @@ void Player::UpdateLocomotionState(float deltaTime, const Vector3& moveDirWorld)
     if (idleAnimTime_ > kIdleAnimWrapSec) idleAnimTime_ -= kIdleAnimWrapSec;
 
     const float targetWalk   = (!isDodging_ && isMoving_) ? 1.0f : 0.0f;
-    const float targetSprint = (!isDodging_ && isMoving_ && isWeaponHolstered_) ? 1.0f : 0.0f;
+    const float targetSprint = (!isDodging_ && isMoving_ && (isWeaponHolstered_ || isSprinting_)) ? 1.0f : 0.0f;
     const float blendRate    = (targetWalk > walkBlend_) ? kWalkBlendInRate : kWalkBlendOutRate;
 
     walkBlend_ += (targetWalk - walkBlend_) * (std::min)(1.0f, blendRate * dt);
