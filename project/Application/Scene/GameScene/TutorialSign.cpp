@@ -1,4 +1,5 @@
 #include "TutorialSign.h"
+#include "Application/Config/AppFastObjLoader.h"
 #include "TextureManager.h"
 
 namespace
@@ -20,8 +21,8 @@ void TutorialSign::Initialize(Object3dCom* object3dCom, Camera* camera, const Ve
     message_ = message;
     triggerRadius_ = triggerRadius;
 
-    // signpost.obj (立体的な木製ミリタリーサインポスト) を使用
-    Object3d::ModelData model = Object3d::LoadObjFile(kResourceDir, kSignModelFile);
+    // signpost.obj (立体的な木製ミリタリーサインポスト) を高速キャッシュ経由で使用
+    Object3d::ModelData model = AppFastObjLoader::LoadObjCached(kResourceDir, kSignModelFile);
     model.material.textureFilePath = kSignTexturePath;
     defaultTextureIndex_ = TextureManager::GetInstance()->Load(kSignTexturePath);
     model.material.textureIndex = defaultTextureIndex_;

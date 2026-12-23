@@ -32,6 +32,7 @@ struct GamePlayHUDContext
     Vector3 extractionGoalPos                = GameConfig::Environment::kExtractionPadPosition;
     bool isReadyToExtract                    = false;
     bool isPlayerInExtractionZone            = false;
+    bool isOnOptionalRelayPad                = false;
     float extractionTimer                    = GameConfig::Environment::kExtractionMaxTime;
     float extractionMaxTime                  = GameConfig::Environment::kExtractionMaxTime;
     float extractionUnlockBannerTimer        = 0.0f;

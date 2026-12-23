@@ -72,7 +72,9 @@ namespace
 	GroundSurface ClassifyGroundSurface(const Vector3& pos)
 	{
 		const auto& cfg = RaidStats::GetInstance().stageConfig;
-		if (pos.z >= kBridgeZMin && pos.z <= kBridgeZMax && cfg.IsOnBridgeX(pos.x, kBridgeHalfWidth))
+		const float riverZ = cfg.GetRiverCenterZ(pos.x);
+		if ((std::abs(pos.z - riverZ) <= 3.1f && cfg.IsOnBridgeX(pos.x, kBridgeHalfWidth)) ||
+			cfg.IsOnCreekBridge(pos.x, pos.z, 2.6f))
 			return GroundSurface::Bridge;
 		const float dxPad = pos.x - cfg.extractionPos.x;
 		const float dzPad = pos.z - cfg.extractionPos.z;

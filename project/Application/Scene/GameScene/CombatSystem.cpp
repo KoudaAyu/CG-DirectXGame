@@ -50,8 +50,11 @@ namespace
 	// ステージ内の全木造トラス橋デッキ上かどうかを判定
 	bool IsOnWoodenBridgeDeck(const Vector3& pos)
 	{
-		return pos.z >= BridgeDeck::kMinZ && pos.z <= BridgeDeck::kMaxZ &&
-			RaidStats::GetInstance().stageConfig.IsOnBridgeX(pos.x, BridgeDeck::kDeckHalfWidth);
+		const auto& cfg = RaidStats::GetInstance().stageConfig;
+		const float riverZ = cfg.GetRiverCenterZ(pos.x);
+		return (std::abs(pos.z - riverZ) <= 3.1f &&
+				cfg.IsOnBridgeX(pos.x, BridgeDeck::kDeckHalfWidth)) ||
+			cfg.IsOnCreekBridge(pos.x, pos.z, 2.6f);
 	}
 
 	bool HasBallisticResource(const char* filename)
@@ -1093,11 +1096,13 @@ void CombatSystem::UpdateCombat(float deltaTime)
 				0.04f,
 				muzzlePos.z + baseDir.z * aimDist
 			};
+			const auto& stageCfg = RaidStats::GetInstance().stageConfig;
 			const bool aimingAtOpenRiver =
 				(aimDist > 1.0f) &&
-				(aimWaterCandidate.z >= GameConfig::Environment::kRiverZMin + 0.15f) &&
-				(aimWaterCandidate.z <= GameConfig::Environment::kRiverZMax - 0.15f) &&
-				!IsOnWoodenBridgeDeck(aimWaterCandidate);
+				((stageCfg.IsInRiver(aimWaterCandidate.x, aimWaterCandidate.z, 2.2f) &&
+				  !IsOnWoodenBridgeDeck(aimWaterCandidate)) ||
+				 stageCfg.IsInPond(aimWaterCandidate.x, aimWaterCandidate.z, -0.3f) ||
+				 stageCfg.IsInCreek(aimWaterCandidate.x, aimWaterCandidate.z, -0.15f, true));
 
 			if (aimingAtOpenRiver)
 			{
@@ -1156,18 +1161,82 @@ void CombatSystem::UpdateCombat(float deltaTime)
 				enemyMagDroppedState_[enemy.get()] = false;
 			}
 
+			// 中ボス / 北部司令部BOSS の Phase 2 移行演出（衝撃波＋周囲警戒、過剰な文字コールは出さない）
+			if (enemy->ConsumeEnrageTriggered())
+			{
+				const Vector3 ePos = enemy->GetPosition();
+				scene_->TriggerCameraShake(0.30f, 0.38f);
+				TacticalAudio::Play2D(Firing::kShotgunSePath, 0.82f, 80, "boss_enrage");
+				for (auto& ally : scene_->GetEnemies())
+				{
+					if (!ally || ally->IsDead() || ally.get() == enemy.get()) continue;
+					const Vector3 ap = ally->GetPosition();
+					const float adx = ap.x - ePos.x, adz = ap.z - ePos.z;
+					if (adx * adx + adz * adz <= 32.0f * 32.0f)
+					{
+						ally->AlertEnemy(playerPos);
+					}
+				}
+			}
+
 			if (std::unique_ptr<Bullet> bullet = enemy->TryShoot(playerPos))
 			{
-				scene_->TriggerCameraShake(Firing::kEnemyShakeDuration, Firing::kEnemyShakeAmplitude);
+				const auto role = enemy->GetTacticalRole();
+				const bool isBossBarrage =
+					(role == Enemy::TacticalRole::Warden) ||
+					(role == Enemy::TacticalRole::MidBoss && enemy->IsEnraged());
+				scene_->TriggerCameraShake(
+					isBossBarrage ? 0.14f : Firing::kEnemyShakeDuration,
+					isBossBarrage ? 0.24f : Firing::kEnemyShakeAmplitude);
 				const Vector3 muzzlePos = bullet->GetPosition();
 				const Vector3 dir = bullet->GetDirection();
-				TacticalAudio::PlayRandom3D(
-					{ Firing::kEnemyShotSePath1, Firing::kEnemyShotSePath2 },
-					muzzlePos, playerPos,
-					Firing::kEnemyShotSeVol, Firing::kEnemyShotMinDist, Firing::kEnemyShotMaxDist,
-					Firing::kEnemyShotCooldownMs, "enemy_shot");
-				EmitRealisticMuzzleBlast(muzzlePos, dir, false, true);
+				if (isBossBarrage)
+				{
+					TacticalAudio::Play3D(
+						Firing::kShotgunSePath, muzzlePos, playerPos,
+						0.85f, Firing::kEnemyShotMinDist, Firing::kEnemyShotMaxDist,
+						70, "boss_barrage");
+				}
+				else
+				{
+					TacticalAudio::PlayRandom3D(
+						{ Firing::kEnemyShotSePath1, Firing::kEnemyShotSePath2 },
+						muzzlePos, playerPos,
+						Firing::kEnemyShotSeVol, Firing::kEnemyShotMinDist, Firing::kEnemyShotMaxDist,
+						Firing::kEnemyShotCooldownMs, "enemy_shot");
+				}
+				EmitRealisticMuzzleBlast(muzzlePos, dir, isBossBarrage, true);
 				SpawnShellCasing(muzzlePos - dir * Casing::kEnemyBreechBackOffset, dir, true);
+
+				// ボス固有の扇状弾幕（回避ロール必須のメリハリある強敵攻撃！）
+				if (isBossBarrage && scene_->object3dCom && scene_->camera_)
+				{
+					const float baseYaw = std::atan2(dir.x, dir.z);
+					const float spd = (role == Enemy::TacticalRole::Warden) ? 0.44f : 0.42f;
+					auto addFanBullet = [&](float yawOff)
+					{
+						const float y = baseYaw + yawOff;
+						auto fb = std::make_unique<Bullet>();
+						fb->Initialize(scene_->object3dCom, scene_->camera_, muzzlePos,
+							{ std::sin(y), 0.0f, std::cos(y) }, spd, 2.2f, BulletOwner::Enemy);
+						AddBullet(std::move(fb));
+					};
+					if (role == Enemy::TacticalRole::Warden && enemy->IsEnraged())
+					{
+						// 北部司令部 BOSS Phase 2：7方向ワイド弾幕
+						for (float off : { -0.42f, -0.28f, -0.14f, 0.14f, 0.28f, 0.42f }) addFanBullet(off);
+					}
+					else if (role == Enemy::TacticalRole::MidBoss && enemy->IsEnraged())
+					{
+						// 検問所長 MID-BOSS Phase 2：5方向扇状バースト
+						for (float off : { -0.34f, -0.17f, 0.17f, 0.34f }) addFanBullet(off);
+					}
+					else if (role == Enemy::TacticalRole::Warden)
+					{
+						// 北部司令部 BOSS Phase 1：3方向ヘビーショット
+						for (float off : { -0.16f, 0.16f }) addFanBullet(off);
+					}
+				}
 				AddBullet(std::move(bullet));
 			}
 		}
@@ -1400,10 +1469,12 @@ void CombatSystem::UpdateBullets(float deltaTime)
 
 		// 川面への着水判定（水柱ガイザースプラッシュを発生させて弾頭を水没消滅）
 		const Vector3 curBulletPos = bullet->GetPosition();
+		const auto& stageCfg = RaidStats::GetInstance().stageConfig;
 		const bool overOpenRiver =
-			(curBulletPos.z >= GameConfig::Environment::kRiverZMin + 0.15f) &&
-			(curBulletPos.z <= GameConfig::Environment::kRiverZMax - 0.15f) &&
-			!IsOnWoodenBridgeDeck(curBulletPos);
+			(stageCfg.IsInRiver(curBulletPos.x, curBulletPos.z, 2.2f) &&
+			 !IsOnWoodenBridgeDeck(curBulletPos)) ||
+			stageCfg.IsInPond(curBulletPos.x, curBulletPos.z, -0.3f) ||
+			stageCfg.IsInCreek(curBulletPos.x, curBulletPos.z, -0.15f, true);
 		if (overOpenRiver && curBulletPos.y <= 0.16f)
 		{
 			EmitRiverBallisticSplash({ curBulletPos.x, 0.04f, curBulletPos.z }, bullet->GetDirection(), true);

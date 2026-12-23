@@ -1,6 +1,7 @@
 #include "HelicopterInsertionController.h"
 #include "HelicopterInsertionTuning.h"
 #include "GamePlayScene.h"
+#include "RaidStats.h"
 #include "SceneManager.h"
 #include "SkyBox.h"
 #include "Application/Config/GameConfig.h"
@@ -306,10 +307,11 @@ AppParticleManager* HelicopterInsertionController::GetSmokeMgr() const
 	return scene_->smokeParticleManager_ ? scene_->smokeParticleManager_.get() : scene_->appParticleManager_.get();
 }
 
-void HelicopterInsertionController::Initialize()
+void HelicopterInsertionController::Initialize(const Vector3& dropOrigin)
 {
 	if (!scene_ || !scene_->object3dCom) return;
 
+	dropOrigin_ = { dropOrigin.x, 0.0f, dropOrigin.z };
 	wasSkipped_ = false;
 	auto* tm = TextureManager::GetInstance();
 	heliTexIndex_  = tm->Load("Resources/helicopter_texture.png");
@@ -357,7 +359,7 @@ void HelicopterInsertionController::Initialize()
 	clearQuackPlayed_ = false;
 
 	timer_ = 0.0f;
-	heliPos_ = kInitialHeliPos;
+	heliPos_ = dropOrigin_ + kInitialHeliPos;
 	heliRot_ = kInitialHeliRot;
 	mainRotorAngle_ = 0.0f;
 	tailRotorAngle_ = 0.0f;
@@ -390,12 +392,13 @@ void HelicopterInsertionController::Initialize()
 	duckScale_ = kUnitScale;
 	duckRot_ = heliRot_;
 
-	if (scene_->player_) scene_->player_->SetIntroTransform(duckPos_, duckScale_, duckRot_);
+	if (scene_->player_) scene_->player_->SetIntroTransform(duckPos_ - dropOrigin_, duckScale_, duckRot_);
 
 	if (scene_->camera_)
 	{
-		scene_->camera_->SetTranslate(kAct1CamPosStart);
-		scene_->camera_->SetRotate(CalcLookAtRotation(kAct1CamPosStart, heliPos_ + kAct1CamLookOffset, kAct1CamRollStart));
+		const Vector3 initCam = dropOrigin_ + kAct1CamPosStart;
+		scene_->camera_->SetTranslate(initCam);
+		scene_->camera_->SetRotate(CalcLookAtRotation(initCam, heliPos_ + kAct1CamLookOffset, kAct1CamRollStart));
 		scene_->camera_->Update();
 	}
 
@@ -552,7 +555,7 @@ void HelicopterInsertionController::UpdateAct1ApproachMotion()
 	// Act 1: 【白昼の超低空急襲・ロングレンジアプローチ＆フレア制動】 (0.0s 〜 3.40s)
 	const float t = timer_ / kCut1Duration;
 	const float brake = 1.0f - std::pow(1.0f - t, kAct1BrakeExponent);
-	heliPos_ = kInitialHeliPos + (kHoverAnchorPos - kInitialHeliPos) * brake;
+	heliPos_ = dropOrigin_ + kInitialHeliPos + (kHoverAnchorPos - kInitialHeliPos) * brake;
 	heliPos_.x += std::sin(t * kPi) * kAct1SCurveAmpX;
 
 	float pitch = 0.0f;
@@ -593,7 +596,7 @@ void HelicopterInsertionController::UpdateAct2CabinPrepMotion()
 	const float phase = (timer_ - kCut1Duration) / (kCut2Duration - kCut1Duration);
 	doorSlideProgress_ = kDoorOpenRestProgress;
 
-	heliPos_ = kHoverAnchorPos + Vector3{
+	heliPos_ = dropOrigin_ + kHoverAnchorPos + Vector3{
 		std::sin(timer_ * kAct2HoverOscFreqX) * kAct2HoverOscAmpX,
 		std::cos(timer_ * kAct2HoverOscFreqY) * kAct2HoverOscAmpY,
 		0.0f
@@ -671,7 +674,7 @@ void HelicopterInsertionController::UpdateAct3FastRopeMotion(float deltaTime)
 	const float phase = (timer_ - kCut2Duration) / (kCut3Duration - kCut2Duration);
 	doorSlideProgress_ = kDoorOpenRestProgress;
 
-	heliPos_ = kHoverAnchorPos + Vector3{
+	heliPos_ = dropOrigin_ + kHoverAnchorPos + Vector3{
 		std::sin(timer_ * kAct3HoverOscFreqX) * kAct3HoverOscAmp,
 		std::cos(timer_ * kAct3HoverOscFreqY) * kAct3HoverOscAmp,
 		0.0f
@@ -696,9 +699,9 @@ void HelicopterInsertionController::UpdateAct3FastRopeMotion(float deltaTime)
 
 	const float duckY = (std::max)(0.0f, (1.0f - dropProgress) * (kHoverAnchorPos.y + kAct3DropTopExtraY));
 	duckPos_ = {
-		kRopeWorldX - std::sin(kRopeFacingYaw) * kRopeFrontBodyOffset,
+		dropOrigin_.x + kRopeWorldX - std::sin(kRopeFacingYaw) * kRopeFrontBodyOffset,
 		duckY,
-		kRopeWorldZ - std::cos(kRopeFacingYaw) * kRopeFrontBodyOffset
+		dropOrigin_.z + kRopeWorldZ - std::cos(kRopeFacingYaw) * kRopeFrontBodyOffset
 	};
 
 	if (!isBraking)
@@ -724,7 +727,7 @@ void HelicopterInsertionController::UpdateAct3FastRopeMotion(float deltaTime)
 		if (ropeSparkTimer_ >= (isBraking ? kRopeSparkIntervalBrk : kRopeSparkIntervalSld))
 		{
 			ropeSparkTimer_ = 0.0f;
-			const Vector3 sparkP = { kRopeWorldX, duckY + kRopeSparkOffsetY, kRopeWorldZ };
+			const Vector3 sparkP = { dropOrigin_.x + kRopeWorldX, duckY + kRopeSparkOffsetY, dropOrigin_.z + kRopeWorldZ };
 			const float spdMul = isBraking ? kRopeSparkSpeedBrake : kRopeSparkSpeedSlide;
 			const uint32_t ropeSparkTex = ResolveTex(scene_->sparkStreakTextureIndex_, scene_->particleTextureB);
 			const Vector3 sparkVel = RandBoxVec3(spdMul, kRopeSparkUpVelRange, spdMul);
@@ -762,6 +765,7 @@ void HelicopterInsertionController::EmitLandingImpactEffects()
 	const uint32_t dustTex = ResolveTex(scene_->soilDustTextureIndex_, fallbackSmokeTex);
 	const uint32_t chipTex = ResolveTex(scene_->debrisChipTextureIndex_, scene_->particleTextureB);
 
+	const Vector3 impactPt = dropOrigin_ + kLandingImpactPoint;
 	// 1. リアルな360度ドーナツ状着地ダストリング ＆ 弾け飛ぶ小石粒
 	if (smokeMgr && dustTex != TextureManager::kInvalidTextureIndex)
 	{
@@ -773,7 +777,7 @@ void HelicopterInsertionController::EmitLandingImpactEffects()
 			const float sinA = std::sin(a);
 			const float spd = RandRangeVec(kLandingDustSpdRange);
 			const float sc = RandRangeVec(kLandingDustScaleRange);
-			const Vector3 pos = kLandingImpactPoint + Vector3{ cosA * kLandingDustSpawnRad, kLandingDustSpawnY, sinA * kLandingDustSpawnRad };
+			const Vector3 pos = impactPt + Vector3{ cosA * kLandingDustSpawnRad, kLandingDustSpawnY, sinA * kLandingDustSpawnRad };
 			const Vector3 vel = { cosA * spd, RandRangeVec(kLandingDustUpRange), sinA * spd };
 			smokeMgr->AddParticle(MakeStyledParticle(
 				pos, vel, 0.0f, sc, sc * kLandingDustTargetMul, RandRangeVec(kLandingDustLifeRange), dustTex, kLandingDustStyle));
@@ -785,7 +789,7 @@ void HelicopterInsertionController::EmitLandingImpactEffects()
 			const float cosA = std::cos(a);
 			const float sinA = std::sin(a);
 			const float sc = RandRangeVec(kLandingChipScaleRange);
-			const Vector3 pos = kLandingImpactPoint + Vector3{ cosA * kLandingChipSpawnRad, kLandingChipSpawnY, sinA * kLandingChipSpawnRad };
+			const Vector3 pos = impactPt + Vector3{ cosA * kLandingChipSpawnRad, kLandingChipSpawnY, sinA * kLandingChipSpawnRad };
 			const Vector3 vel = { cosA * RandRangeVec(kLandingChipSpdRange), RandRangeVec(kLandingChipUpRange), sinA * RandRangeVec(kLandingChipSpdRange) };
 			AppParticle ch = MakeStyledParticle(
 				pos, vel, a, sc, sc * kLandingChipTargetMul, RandRangeVec(kLandingChipLifeRange), chipTex, kLandingChipStyle);
@@ -803,7 +807,7 @@ void HelicopterInsertionController::EmitLandingImpactEffects()
 			const float a = RandRange(0.0f, kTwoPi);
 			const Vector3 vel = { std::cos(a) * RandRangeVec(kLandingSparkSpdRange), RandRangeVec(kLandingSparkUpRange), std::sin(a) * RandRangeVec(kLandingSparkSpdRange) };
 			scene_->appParticleManager_->AddParticle(MakeStyledParticle(
-				kLandingImpactPoint, vel, a, 1.0f, kLandingSparkTargetScl, RandRangeVec(kLandingSparkLifeRange), spkTex, kLandingSparkStyle));
+				impactPt, vel, a, 1.0f, kLandingSparkTargetScl, RandRangeVec(kLandingSparkLifeRange), spkTex, kLandingSparkStyle));
 		}
 	}
 	PlayDuckVoiceOnce(duckVoiced_, duckSoundId_);
@@ -815,13 +819,15 @@ void HelicopterInsertionController::EmitWeaponCockEffects()
 	TacticalAudio::Play2D("Resources/Audio/SE_Reload_BoltRack.wav", kBoltRackVolume);
 	TacticalAudio::Play2D("Resources/Audio/SE_Casing_Bounce.wav", kCasingBounceVolume);
 
+	const Vector3 ejectPos = dropOrigin_ + kChamberEjectPos;
+	const Vector3 glintPos = dropOrigin_ + kCockGlintPos;
 	const uint32_t shellTex = ResolveTex(scene_->cylinderTextureIndex_, ResolveTex(scene_->starburstTextureIndex_, scene_->particleTextureB));
 	scene_->appParticleManager_->EmitShellCasing(
-		scene_->particleManager->GetRandomEngine(), kChamberEjectPos, kUnitForwardZ, kBrassCasingColor, kBrassCasingScale, shellTex);
+		scene_->particleManager->GetRandomEngine(), ejectPos, kUnitForwardZ, kBrassCasingColor, kBrassCasingScale, shellTex);
 
 	const uint32_t cockSparkTex = ResolveTex(scene_->sparkStreakTextureIndex_, scene_->particleTextureB);
 	scene_->appParticleManager_->EmitMuzzleFlare(
-		scene_->particleManager->GetRandomEngine(), kCockGlintPos, kCockGlintScale, kCockGlintColor, kCockGlintLife, cockSparkTex);
+		scene_->particleManager->GetRandomEngine(), glintPos, kCockGlintScale, kCockGlintColor, kCockGlintLife, cockSparkTex);
 
 	const float step = kTwoPi / static_cast<float>(kCockSparkCount);
 	for (int i = 0; i < kCockSparkCount; ++i)
@@ -829,7 +835,7 @@ void HelicopterInsertionController::EmitWeaponCockEffects()
 		const float a = static_cast<float>(i) * step;
 		const Vector3 vel = { std::cos(a) * kCockSparkRadialSpeed, std::sin(a) * kCockSparkRadialSpeed + kCockSparkUpBias, kCockSparkForwardVel };
 		scene_->appParticleManager_->AddParticle(MakeStyledParticle(
-			kCockGlintPos, vel, a, 1.0f, kCockSparkTargetScale, kCockSparkLife, cockSparkTex, kCockSparkStyle));
+			glintPos, vel, a, 1.0f, kCockSparkTargetScale, kCockSparkLife, cockSparkTex, kCockSparkStyle));
 	}
 }
 
@@ -850,7 +856,7 @@ void HelicopterInsertionController::UpdateAct4LandingClearMotion()
 	{
 		const float smoothSkid = SmoothStep01(phase / kAct4SkidEndPhase);
 		const float squat = (phase < kAct4SquatEndPhase) ? (1.0f - (phase / kAct4SquatEndPhase) * kAct4SquatDrop) : kAct4SquatFloor;
-		const Vector3 curPos = LerpVec3(kAct4SkidStartPos, kAct4SkidEndPos, smoothSkid);
+		const Vector3 curPos = dropOrigin_ + LerpVec3(kAct4SkidStartPos, kAct4SkidEndPos, smoothSkid);
 
 		duckPos_ = { curPos.x, kAct4SkidSinkY * squat, curPos.z };
 		duckScale_ = {
@@ -879,7 +885,7 @@ void HelicopterInsertionController::UpdateAct4LandingClearMotion()
 			kAct4SnapScaleStartY + kAct4SnapScaleDelta * snapSmooth,
 			kAct4SnapScaleStartZ - kAct4SnapScaleDelta * snapSmooth
 		};
-		duckPos_ = { kAct4SkidEndPos.x, kAct4SnapStartY * (1.0f - snapSmooth), kAct4SkidEndPos.z };
+		duckPos_ = { dropOrigin_.x + kAct4SkidEndPos.x, kAct4SnapStartY * (1.0f - snapSmooth), dropOrigin_.z + kAct4SkidEndPos.z };
 		duckRot_ = { kAct4SnapPitchStart * (1.0f - snapSmooth) + kAct4SnapPitchEnd * snapSmooth, kAct4SkidYaw, 0.0f };
 
 		if (!headSnapEmitted_)
@@ -902,7 +908,7 @@ void HelicopterInsertionController::UpdateAct4LandingClearMotion()
 		const float roll = std::sin(riseT * kTwoPi * kAct4RuffleCycles) * (ruffleEnv * kAct4RuffleRollAmp);
 
 		duckScale_ = { 1.0f - ruffleEnv * kAct4RuffleScaleLossXZ, 1.0f + ruffleEnv * kAct4RuffleScaleGainY, 1.0f - ruffleEnv * kAct4RuffleScaleLossXZ };
-		duckPos_ = { kAct4SkidEndPos.x, kAct4RuffleHopY * ruffleEnv, kAct4SkidEndPos.z };
+		duckPos_ = { dropOrigin_.x + kAct4SkidEndPos.x, kAct4RuffleHopY * ruffleEnv, dropOrigin_.z + kAct4SkidEndPos.z };
 		duckRot_ = { kAct4SnapPitchEnd + std::fabs(roll) * kAct4RufflePitchGain, kAct4SkidYaw * (1.0f - riseT * kAct4RuffleYawDecay), roll };
 
 		if (!featherShakeEmitted_ && phase >= kFeatherShakePhase)
@@ -934,7 +940,7 @@ void HelicopterInsertionController::UpdateAct4LandingClearMotion()
 		const float strideT = (phase - kAct4RuffleEndPhase) / kAct4StrideSpanPhase;
 		const float smoothStride = SmoothStep01(strideT);
 		const float bob = std::fabs(std::sin(strideT * kTwoPi)) * kAct4StrideBobAmp;
-		duckPos_ = { kAct4SkidEndPos.x * (1.0f - smoothStride), bob, kAct4SkidEndPos.z * (1.0f - smoothStride) };
+		duckPos_ = { dropOrigin_.x + kAct4SkidEndPos.x * (1.0f - smoothStride), bob, dropOrigin_.z + kAct4SkidEndPos.z * (1.0f - smoothStride) };
 		duckScale_ = kUnitScale;
 
 		AppParticleManager* stepMgr = GetSmokeMgr();
@@ -962,27 +968,27 @@ void HelicopterInsertionController::UpdateAct4LandingClearMotion()
 	{
 		const float sFront = SmoothStep01((phase - kAct4StrideEndPhase) / kAct4SubStepSpan05);
 		duckRot_ = { kAct4FrontReturnPitch, kAct4ScanRightYaw * (1.0f - sFront), 0.0f };
-		duckPos_ = kZeroVec3;
+		duckPos_ = dropOrigin_;
 		duckScale_ = kUnitScale;
 	}
 	else if (phase < kAct4RackPullEnd)
 	{
 		const float sRack = SmoothStep01((phase - kAct4FrontReturnEnd) / kAct4SubStepSpan05);
-		duckPos_ = { 0.0f, kAct4RackLiftY * sRack, kAct4RackPullZ * sRack };
+		duckPos_ = { dropOrigin_.x, kAct4RackLiftY * sRack, dropOrigin_.z + kAct4RackPullZ * sRack };
 		duckRot_ = { kAct4RackPitch * sRack, 0.0f, kAct4RackRoll * sRack };
 		duckScale_ = kAct3FreefallScale;
 	}
 	else if (phase < kAct4BoltSlamEnd)
 	{
 		const float rebound = std::sin(((phase - kAct4RackPullEnd) / kAct4BoltSlamSpan) * kPi);
-		duckPos_ = { 0.0f, 0.0f, kAct4SlamReboundZ * rebound };
+		duckPos_ = { dropOrigin_.x, 0.0f, dropOrigin_.z + kAct4SlamReboundZ * rebound };
 		duckRot_ = { kAct4SlamPitch * rebound, 0.0f, 0.0f };
 		duckScale_ = { 1.0f + kAct4SlamScaleDelta * rebound, 1.0f - kAct4SlamScaleDelta * rebound, 1.0f + kAct4SlamScaleDelta * rebound };
 	}
 	else
 	{
 		const float breath = std::sin(((phase - kAct4BoltSlamEnd) / kAct4IdleSpan) * kTwoPi) * kAct4IdleBreathAmp;
-		duckPos_ = { 0.0f, breath, 0.0f };
+		duckPos_ = { dropOrigin_.x, breath, dropOrigin_.z };
 		duckRot_ = kZeroVec3;
 		duckScale_ = { 1.0f + breath * 0.5f, 1.0f - breath * 0.5f, 1.0f };
 	}
@@ -993,7 +999,7 @@ void HelicopterInsertionController::UpdateAct4LandingClearMotion()
 		EmitWeaponCockEffects();
 	}
 
-	heliPos_ = kHoverAnchorPos + Vector3{ 0.0f, std::sin(timer_ * kAct4HeliHoverFreq) * kAct4HeliHoverAmpY, 0.0f };
+	heliPos_ = dropOrigin_ + kHoverAnchorPos + Vector3{ 0.0f, std::sin(timer_ * kAct4HeliHoverFreq) * kAct4HeliHoverAmpY, 0.0f };
 	heliRot_ = { kAct4HeliNosePitch * phase, 0.0f, 0.0f };
 }
 
@@ -1008,14 +1014,14 @@ void HelicopterInsertionController::UpdateAct5BreakawayMotion()
 	const float phase = (timer_ - kCut4Duration) / (kDuration - kCut4Duration);
 	doorSlideProgress_ = kDoorOpenRestProgress + kDoorOpenTravel * SmoothStep01(phase / kAct5DoorCloseSpan);
 
-	heliPos_ = kHoverAnchorPos + Vector3{
+	heliPos_ = dropOrigin_ + kHoverAnchorPos + Vector3{
 		std::sin(phase * kPi) * kAct5ClimbBankAmpX,
 		kAct5ClimbGainY * (phase * phase),
 		kAct5ForwardDashZ * SmoothStep01(phase)
 	};
 	heliRot_ = { kAct5BreakPitchStart * (1.0f - phase * kAct5BreakPitchDecay), 0.0f, kAct5BreakRollEnd * phase };
 
-	duckPos_ = kZeroVec3;
+	duckPos_ = dropOrigin_;
 	duckScale_ = kUnitScale;
 	duckRot_ = kZeroVec3;
 }
@@ -1030,7 +1036,7 @@ void HelicopterInsertionController::UpdateCamera(float /*deltaTime*/)
 	if (currentCut_ == kCutAct1)
 	{
 		const float smoothT = SmoothStep01(timer_ / kCut1Duration);
-		Vector3 eye = LerpVec3(kAct1CamPosStart, kAct1CamPosEnd, smoothT);
+		Vector3 eye = dropOrigin_ + LerpVec3(kAct1CamPosStart, kAct1CamPosEnd, smoothT);
 		eye.y += std::sin(timer_ * kAct1CamVibFreq) * (kAct1CamVibBase + kAct1CamVibGain * smoothT);
 		currentCamPos = eye;
 		currentCamRot = CalcLookAtRotation(eye, heliPos_ + kAct1CamLookOffset, kAct1CamRollStart * (1.0f - smoothT));
@@ -1045,21 +1051,21 @@ void HelicopterInsertionController::UpdateCamera(float /*deltaTime*/)
 	else if (currentCut_ == kCutAct3)
 	{
 		const float phase = (timer_ - kCut2Duration) / (kCut3Duration - kCut2Duration);
-		const Vector3 highCamPos = { kAct3HighCamX, duckPos_.y + kAct3HighCamLiftY, kAct3HighCamZ };
+		const Vector3 highCamPos = { dropOrigin_.x + kAct3HighCamX, duckPos_.y + kAct3HighCamLiftY, dropOrigin_.z + kAct3HighCamZ };
 		const Vector3 highTarget = { duckPos_.x, duckPos_.y + kAct3HighTargetDropY, duckPos_.z + kAct3HighTargetLeadZ };
 		const Vector3 lowTarget  = { duckPos_.x, kAct3LowTargetY, duckPos_.z };
 
 		const float blendSmooth = SmoothStep01((std::max)(0.0f, (phase - kAct3CamBlendStartPhase) / kAct3CamBlendSpanPhase));
-		currentCamPos = LerpVec3(highCamPos, kAct3LowCamPos, blendSmooth);
+		currentCamPos = LerpVec3(highCamPos, dropOrigin_ + kAct3LowCamPos, blendSmooth);
 		currentCamRot = CalcLookAtRotation(currentCamPos, LerpVec3(highTarget, lowTarget, blendSmooth), kAct3CamRollStart * (1.0f - blendSmooth));
 	}
 	else if (currentCut_ == kCutAct4)
 	{
 		const float phase = (timer_ - kCut3Duration) / (kCut4Duration - kCut3Duration);
-		Vector3 eye = LerpVec3(kAct3LowCamPos, kAct4CamPosEnd, SmoothStep01(phase));
+		Vector3 eye = dropOrigin_ + LerpVec3(kAct3LowCamPos, kAct4CamPosEnd, SmoothStep01(phase));
 
 		float camRoll = 0.0f;
-		float targetX = duckPos_.x * kAct4CamFollowTrackRatio;
+		float targetX = dropOrigin_.x + (duckPos_.x - dropOrigin_.x) * kAct4CamFollowTrackRatio;
 		if (phase < kAct4CamDipEndPhase)
 		{
 			const float dip = 1.0f - phase / kAct4CamDipEndPhase;
@@ -1083,18 +1089,20 @@ void HelicopterInsertionController::UpdateCamera(float /*deltaTime*/)
 		}
 
 		currentCamPos = eye;
-		currentCamRot = CalcLookAtRotation(eye, { targetX, kAct4CamTargetY, duckPos_.z * kAct4CamFollowTrackRatio }, camRoll);
+		const float targetZ = dropOrigin_.z + (duckPos_.z - dropOrigin_.z) * kAct4CamFollowTrackRatio;
+		currentCamRot = CalcLookAtRotation(eye, { targetX, kAct4CamTargetY, targetZ }, camRoll);
 	}
 	else
 	{
 		const float smoothT = SmoothStep01((timer_ - kCut4Duration) / (kDuration - kCut4Duration));
 		const Vector3 playerPos = scene_->player_->GetPosition();
+		const Vector3 camStartPos = dropOrigin_ + kAct4CamPosEnd;
 		const Vector3 camEndPos = playerPos + (GameConfig::Camera::kDefaultFollowOffset * scene_->cameraZoom_);
 
 		currentCamPos = {
-			kAct4CamPosEnd.x + (camEndPos.x - kAct4CamPosEnd.x) * smoothT - std::sin(smoothT * kPi) * kAct5CamSwerveAmpX,
-			kAct4CamPosEnd.y + (camEndPos.y - kAct4CamPosEnd.y) * std::sin(smoothT * kHalfPi),
-			kAct4CamPosEnd.z + (camEndPos.z - kAct4CamPosEnd.z) * smoothT
+			camStartPos.x + (camEndPos.x - camStartPos.x) * smoothT - std::sin(smoothT * kPi) * kAct5CamSwerveAmpX,
+			camStartPos.y + (camEndPos.y - camStartPos.y) * std::sin(smoothT * kHalfPi),
+			camStartPos.z + (camEndPos.z - camStartPos.z) * smoothT
 		};
 
 		const Vector3 lookRot = CalcLookAtRotation(currentCamPos, { playerPos.x, kAct5CamLookTargetY, playerPos.z }, 0.0f);
@@ -1186,7 +1194,7 @@ void HelicopterInsertionController::UpdateModelTransforms(float /*deltaTime*/)
 		}
 	}
 
-	if (scene_->player_) scene_->player_->SetIntroTransform(duckPos_, duckScale_, duckRot_);
+	if (scene_->player_) scene_->player_->SetIntroTransform(duckPos_ - dropOrigin_, duckScale_, duckRot_);
 }
 
 void HelicopterInsertionController::EmitHelicopterFlightParticles(float deltaTime, bool isHighG, bool isFullThrottle, float washHeightLimit)
@@ -1494,8 +1502,19 @@ void HelicopterInsertionController::DrawUI()
 				drawList->AddCircleFilled(UIVec2(recX, recY), kRecDotRadius * uiScale,
 					PackColor(kColRecDotRgb, static_cast<int>(kRecDotMaxAlpha * barRatio)));
 			}
+			const auto& raidSt = RaidStats::GetInstance();
+			char recLzBuf[96];
+			if (raidSt.IsFreeExtractionStage() && raidSt.selectedForwardLZ >= 0)
+			{
+				std::snprintf(recLzBuf, sizeof(recLzBuf), "REC // HELMET-CAM  [%s]",
+					raidSt.GetForwardDeployLabel(raidSt.selectedForwardLZ));
+			}
+			else
+			{
+				std::snprintf(recLzBuf, sizeof(recLzBuf), "REC // HELMET-CAM  [SECTOR-01 LZ]");
+			}
 			DrawCineTextAligned(drawList, UIFontRole::SubBoldJP, kRecFontSize * uiScale, recX + kRecTextOffsetX * uiScale, recY,
-				PackColor(kColRecTextRgb, static_cast<int>(kRecTextMaxAlpha * barRatio)), "REC // HELMET-CAM  [SECTOR-01 LZ]", kAlignLeft);
+				PackColor(kColRecTextRgb, static_cast<int>(kRecTextMaxAlpha * barRatio)), recLzBuf, kAlignLeft);
 		}
 	}
 

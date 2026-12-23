@@ -208,7 +208,7 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
     };
 
     // 経路追従ヘルパー（A* NavMesh で障害物に引っかからず滑らかに前進）
-    auto AdvanceAlongNavPath = [&](const Vector3& goalWorld, float speedMult)
+    auto AdvanceAlongNavPath = [&](const Vector3& goalWorld, float speedMult, bool faceWaypoints = false)
     {
         pathRepathTimer_ -= deltaTime;
         if (pathRepathTimer_ <= 0.0f || cachedChasePath_.empty())
@@ -237,6 +237,10 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
         const float d  = std::sqrt(dx * dx + dz * dz);
         if (d > kMinNavStepDist)
         {
+            if (faceWaypoints)
+            {
+                FaceTarget(nextPt, deltaTime);
+            }
             const float stepLen = moveSpeed_ * speedMult * frameScale;
             const float stepX = (dx / d) * stepLen;
             const float stepZ = (dz / d) * stepLen;
@@ -287,12 +291,11 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
                         position_.z + (rdz / rejoinDist) * directStep
                     };
                     if (IsWalkableArenaPos(cand)) position_ = cand;
-                    else AdvanceAlongNavPath(splineRejoinPos_, kRejoinSpeedMult);
+                    else AdvanceAlongNavPath(splineRejoinPos_, kRejoinSpeedMult, true);
                 }
                 else
                 {
-                    FaceTarget(splineRejoinPos_, deltaTime);
-                    AdvanceAlongNavPath(splineRejoinPos_, kRejoinSpeedMult);
+                    AdvanceAlongNavPath(splineRejoinPos_, kRejoinSpeedMult, true);
                 }
             }
             else if (patrolPauseTimer_ > 0.0f)
@@ -308,6 +311,7 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
             }
             else
             {
+                const Vector3 prevPos = position_;
                 if (!splineFollower_->IsPlaying()) splineFollower_->Resume();
                 splineFollower_->Update(deltaTime);
                 const Vector3 spPos = splineFollower_->GetPosition();
@@ -327,10 +331,23 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
                     position_ = spPos;
                 }
 
-                const Vector3 tangent = splineFollower_->GetTangent();
-                if (!returningToSpline_ && (std::abs(tangent.x) > kMinSightDistEps || std::abs(tangent.z) > kMinSightDistEps))
+                if (!returningToSpline_)
                 {
-                    FaceTarget({ position_.x + tangent.x, 0.0f, position_.z + tangent.z }, deltaTime);
+                    // PingPong往復の復路はGetTangent()が往路方向のままのため、実際の移動ベクトルを向く
+                    const float moveDx = position_.x - prevPos.x;
+                    const float moveDz = position_.z - prevPos.z;
+                    if (moveDx * moveDx + moveDz * moveDz > 1e-6f)
+                    {
+                        FaceTarget({ position_.x + moveDx * 10.0f, 0.0f, position_.z + moveDz * 10.0f }, deltaTime);
+                    }
+                    else
+                    {
+                        const Vector3 tangent = splineFollower_->GetTangent();
+                        if (std::abs(tangent.x) > kMinSightDistEps || std::abs(tangent.z) > kMinSightDistEps)
+                        {
+                            FaceTarget({ position_.x + tangent.x, 0.0f, position_.z + tangent.z }, deltaTime);
+                        }
+                    }
                 }
 
                 if (!returningToSpline_ && splinePath_ && splineFollower_->GetPlayMode() == BaziruEngine::SplinePlayMode::PingPong && patrolPauseCooldown_ <= 0.0f)
@@ -356,8 +373,7 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
                 movingToB_ = !movingToB_;
                 dest = movingToB_ ? patrolB_ : patrolA_;
             }
-            FaceTarget(dest, deltaTime);
-            AdvanceAlongNavPath(dest, kSimplePatrolSpeedMult);
+            AdvanceAlongNavPath(dest, kSimplePatrolSpeedMult, true);
         }
     }
     else if (state_ == AIState::Investigate)
@@ -366,8 +382,7 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
         const float dz = investigateTarget_.z - position_.z;
         if (dx * dx + dz * dz > kInvestigateStopDist * kInvestigateStopDist)
         {
-            FaceTarget(investigateTarget_, deltaTime);
-            AdvanceAlongNavPath(investigateTarget_, 1.0f);
+            AdvanceAlongNavPath(investigateTarget_, 1.0f, true);
         }
         else
         {
@@ -423,7 +438,10 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
     }
     else if (state_ == AIState::Chase && targetPosition)
     {
-        FaceTarget(*targetPosition, deltaTime);
+        if (canSeePlayer || alertTimer_ > 0.0f || evadeTimer_ > 0.0f)
+        {
+            FaceTarget(*targetPosition, deltaTime);
+        }
 
         if (alertTimer_ <= 0.0f && evadeTimer_ <= 0.0f)
         {
@@ -456,7 +474,7 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
                     const Vector3 coverPos = blackboard->Get<Vector3>("CoverPosition");
                     if (IsWalkableArenaPos(coverPos))
                     {
-                        AdvanceAlongNavPath(coverPos, kCoverAdvanceSpeedMult);
+                        AdvanceAlongNavPath(coverPos, kCoverAdvanceSpeedMult, !canSeePlayer);
                         handledByCover = true;
                     }
                     else
@@ -469,18 +487,73 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
             if (!handledByCover)
             {
                 const bool isFlanker = (role_ == TacticalRole::Flanker);
-                strafeTimer_ += deltaTime;
-                const float switchPeriod = isFlanker ? kFlankerStrafePeriod : kPatrolStrafePeriod;
-                if (strafeTimer_ >= switchPeriod)
+                if (squadOrder_ == SquadOrder::FlankLeft)
                 {
-                    strafeTimer_ = 0.0f;
-                    strafeSign_ = -strafeSign_;
+                    strafeSign_ = -1.0f;
+                }
+                else if (squadOrder_ == SquadOrder::FlankRight)
+                {
+                    strafeSign_ = 1.0f;
+                }
+                else
+                {
+                    strafeTimer_ += deltaTime;
+                    const float switchPeriod = isFlanker ? kFlankerStrafePeriod : kPatrolStrafePeriod;
+                    if (strafeTimer_ >= switchPeriod)
+                    {
+                        strafeTimer_ = 0.0f;
+                        strafeSign_ = -strafeSign_;
+                    }
                 }
 
                 const float maxOptDist = isFlanker ? kFlankerMaxOptDist : kPatrolMaxOptDist;
                 const float minOptDist = isFlanker ? kFlankerMinOptDist : kPatrolMinOptDist;
 
-                if (!canSeePlayer || distToPlayer > maxOptDist)
+                if (squadBrokenTimer_ > 0.0f)
+                {
+                    // 分隊長撃破による統率崩壊：後退しつつ距離を取って体制再編
+                    const Vector3 fallbackGoal = {
+                        position_.x - dirToP.x * 7.5f + right.x * (strafeSign_ * 3.0f),
+                        0.0f,
+                        position_.z - dirToP.z * 7.5f + right.z * (strafeSign_ * 3.0f)
+                    };
+                    AdvanceAlongNavPath(fallbackGoal, 1.15f, true);
+                }
+                else if (squadOrder_ == SquadOrder::Advance)
+                {
+                    // 一斉突撃命令（プレイヤーのリロード・回復の隙を高速で詰める！）
+                    const Vector3 rushGoal = {
+                        squadOrderTarget_.x + right.x * (strafeSign_ * 2.2f),
+                        0.0f,
+                        squadOrderTarget_.z + right.z * (strafeSign_ * 2.2f)
+                    };
+                    AdvanceAlongNavPath(rushGoal, 1.32f, !canSeePlayer);
+                }
+                else if (squadOrder_ == SquadOrder::FlankLeft || squadOrder_ == SquadOrder::FlankRight)
+                {
+                    // 分隊司令による明確な左右挟撃（ピンサー包囲機動！）
+                    const float fdx = squadOrderTarget_.x - position_.x;
+                    const float fdz = squadOrderTarget_.z - position_.z;
+                    if (fdx * fdx + fdz * fdz > 3.0f * 3.0f || !canSeePlayer)
+                    {
+                        AdvanceAlongNavPath(squadOrderTarget_, 1.18f, !canSeePlayer);
+                    }
+                    else
+                    {
+                        const float stepSpd = moveSpeed_ * kFlankerCircleMult * frameScale;
+                        const Vector3 cand = { position_.x + right.x * strafeSign_ * stepSpd, 0.0f, position_.z + right.z * strafeSign_ * stepSpd };
+                        if (IsWalkableArenaPos(cand)) position_ = cand;
+                    }
+                }
+                else if (squadOrder_ == SquadOrder::Suppress && canSeePlayer && distToPlayer >= minOptDist && distToPlayer <= 14.5f)
+                {
+                    // 制圧射撃班：射線を維持して緩やかに横移動しつつ味方の包囲を援護
+                    const float stepSpd = moveSpeed_ * 0.45f * frameScale;
+                    const Vector3 cand = { position_.x + right.x * strafeSign_ * stepSpd, 0.0f, position_.z + right.z * strafeSign_ * stepSpd };
+                    if (IsWalkableArenaPos(cand)) position_ = cand;
+                    else strafeSign_ = -strafeSign_;
+                }
+                else if (!canSeePlayer || distToPlayer > maxOptDist)
                 {
                     const float lateralSpread = isFlanker ? kFlankerLateralSpread : kPatrolLateralSpread;
                     const float standOffDist  = isFlanker ? kFlankerStandOffDist  : kPatrolStandOffDist;
@@ -490,7 +563,7 @@ void MovingEnemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition
                         0.0f,
                         targetPosition->z + right.z * (strafeSign_ * lateralSpread) - dirToP.z * standOffDist
                     };
-                    AdvanceAlongNavPath(flankGoal, advanceMult);
+                    AdvanceAlongNavPath(flankGoal, advanceMult, !canSeePlayer);
                 }
                 else if (distToPlayer < minOptDist)
                 {

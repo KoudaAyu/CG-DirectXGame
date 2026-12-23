@@ -1,4 +1,5 @@
 #include "EnvironmentSystem.h"
+#include "../../Enemy/Enemy.h"
 #include "../../Player/Player.h"
 #include "Application/Audio/TacticalAudio.h"
 #include "Application/Config/AppFastObjLoader.h"
@@ -15,7 +16,6 @@
 #include <numbers>
 #include <random>
 #include <unordered_map>
-
 
 namespace {
 constexpr float kPi = GameConfig::Math::kPi;
@@ -586,11 +586,16 @@ void EnvironmentSystem::UpdateNatureAnimation(float deltaTime) {
       staticObj->Update();
   }
 
-  // 8.000m厳密周期メッシュのシームレス水流スクロール（+X上流 ->
-  // -X下流へ連続流動・折り返しポップ完全ゼロ）
+  // 8.000m厳密周期メッシュのシームレス水流スクロール（Stage 1直線河川用）
+  // Stage 2の蛇行河川ではX方向8m平行移動すると護岸から大きくズレるため、
+  // 微細な波打ち＋上下呼吸のみにして護岸＆合流部に完全フィットさせる
+  const bool curvedRiver =
+      !RaidStats::GetInstance().stageConfig.TutorialSigns;
   if (riverWaterMainObj_) {
     const float flowMainX =
-        -std::fmod(natureAnimTime_ * kAnim.mainFlowSpd, kAnim.meshPeriodX);
+        curvedRiver
+            ? (0.14f * std::sin(natureAnimTime_ * 1.4f))
+            : -std::fmod(natureAnimTime_ * kAnim.mainFlowSpd, kAnim.meshPeriodX);
     const float swellY =
         kAnim.mainBaseY +
         kAnim.mainSwellAmp * std::sin(natureAnimTime_ * kAnim.mainSwellFreq);
@@ -600,9 +605,14 @@ void EnvironmentSystem::UpdateNatureAnimation(float deltaTime) {
 
   if (riverWaterFoamObj_) {
     const float flowFoamX =
-        -std::fmod(natureAnimTime_ * kAnim.foamFlowSpd, kAnim.meshPeriodX);
+        curvedRiver
+            ? (0.22f * std::sin(natureAnimTime_ * 1.9f + 0.7f))
+            : -std::fmod(natureAnimTime_ * kAnim.foamFlowSpd, kAnim.meshPeriodX);
     const float lapScaleZ =
-        1.0f + kAnim.foamLapAmp * std::sin(natureAnimTime_ * kAnim.foamLapFreq);
+        curvedRiver
+            ? 1.0f
+            : (1.0f + kAnim.foamLapAmp *
+                          std::sin(natureAnimTime_ * kAnim.foamLapFreq));
     riverWaterFoamObj_->SetTranslate(
         {flowFoamX, kAnim.foamBaseY, kAnim.riverZ});
     riverWaterFoamObj_->SetScale({1.0f, 1.0f, lapScaleZ});
@@ -692,15 +702,76 @@ void EnvironmentSystem::UpdateExtractionGoal(float deltaTime) {
 
   if (scene_->player_ && !scene_->isGameIntroActive_) {
     const Vector3 playerPos = scene_->player_->GetPosition();
-    const float dx = playerPos.x - goalPos.x;
-    const float dz = playerPos.z - goalPos.z;
-    scene_->isPlayerInExtractionZone_ =
-        (dx * dx + dz * dz <=
-         GameConfig::Math::Square(GameConfig::Environment::kExtractionRadius));
+    const auto &cfg = RaidStats::GetInstance().stageConfig;
+    scene_->goalRingTransform_.translate =
+        cfg.GetNearestExtractionPos(playerPos);
+    int activeIdx =
+        cfg.FindActiveExtractionIndex(playerPos, scene_->allTargetsDestroyed_);
+    const bool wasInZone = scene_->isPlayerInExtractionZone_;
 
-    // 脱出ゾーン内かつ全ての的を破壊済みの場合、脱出カウントダウン進行
-    if (scene_->isPlayerInExtractionZone_ && scene_->allTargetsDestroyed_) {
+    // MainRaid の全ヘリポート：到達した瞬間に「ヘリポートを開ける（次回出撃地点として即解放＆保存）」
+    // その上で [F] キーで「ヘリで帰還する／帰らず奥へ進む」をプレイヤーが自由に選べる
+    const bool isMainRaidPad =
+        (activeIdx >= 0 && activeIdx < RaidStats::kMaxForwardLZs) &&
+        RaidStats::GetInstance().IsFreeExtractionStage();
+    static bool sPrevCallKeyDown = false;
+    const bool fKeyDown = (GetAsyncKeyState('F') & 0x8000) != 0;
+    const bool fKeyTriggered = fKeyDown && !sPrevCallKeyDown;
+    sPrevCallKeyDown = fKeyDown;
+
+    if (isMainRaidPad) {
+      auto &stats = RaidStats::GetInstance();
+      if (!stats.IsForwardLZUnlocked(activeIdx)) {
+        stats.UnlockForwardLZ(activeIdx);
+        stats.SaveStash();
+        TacticalAudio::Play2D("Resources/Audio/SE_Exfil_Complete.wav", 0.55f);
+        char unlockMsg[128];
+        std::snprintf(unlockMsg, sizeof(unlockMsg), "%s %s",
+                      reinterpret_cast<const char *>(u8"LZ解放:"),
+                      stats.GetForwardDeployLabel(activeIdx));
+        scene_->floatingTexts_.push_back(
+            {playerPos + Vector3{0.0f, 2.2f, 0.0f}, unlockMsg,
+             {0.88f, 0.76f, 0.42f, 1.0f}, 2.8f, 2.8f, true});
+      }
+      if (!scene_->optionalRelayExfilRequested_) {
+        scene_->isOnOptionalRelayPad_ = true;
+        if (fKeyTriggered) {
+          scene_->optionalRelayExfilRequested_ = true;
+          scene_->isOnOptionalRelayPad_ = false;
+          scene_->extractionTimer_ = 5.0f; // Stage 2: 5秒間の脱出防衛カウント
+          TacticalAudio::Play2D("Resources/Audio/SE_Exfil_Tick.wav", 0.78f);
+        }
+      }
+      scene_->isPlayerInExtractionZone_ = scene_->optionalRelayExfilRequested_;
+    } else {
+      scene_->isOnOptionalRelayPad_ = false;
+      scene_->optionalRelayExfilRequested_ = false;
+      scene_->isPlayerInExtractionZone_ = (activeIdx >= 0);
+    }
+    if (scene_->isPlayerInExtractionZone_) {
       if (!scene_->isGameCleared_) {
+        // 脱出カウントダウン開始瞬間：周囲の敵を強襲突入させて最後の緊張ピークを演出！
+        if (!wasInZone) {
+          const bool isWideRaid = RaidStats::GetInstance().IsFreeExtractionStage();
+          const float alertRadSq = isWideRaid ? (72.0f * 72.0f) : (35.0f * 35.0f);
+          int directRushCount = 0;
+          for (auto &enemy : scene_->enemies_) {
+            if (!enemy || enemy->IsDead())
+              continue;
+            const Vector3 ep = enemy->GetPosition();
+            const float dx = ep.x - playerPos.x;
+            const float dz = ep.z - playerPos.z;
+            const float dSq = dx * dx + dz * dz;
+            if (dSq <= alertRadSq) {
+              if (isWideRaid && dSq <= 52.0f * 52.0f && directRushCount < 4) {
+                enemy->AlertEnemy(playerPos);
+                ++directRushCount;
+              } else {
+                enemy->HearNoise(playerPos);
+              }
+            }
+          }
+        }
         scene_->extractionTimer_ -= deltaTime;
         const int secRem =
             static_cast<int>(std::ceil(scene_->extractionTimer_));
@@ -713,6 +784,18 @@ void EnvironmentSystem::UpdateExtractionGoal(float deltaTime) {
           scene_->extractionTimer_ = 0.0f;
           scene_->isGameCleared_ = true;
           scene_->clearCelebrateTimer_ = 0.0f;
+          // 生還報酬の口座加算 ＆ Stage 2 中継LZ（次回出撃ポイント）アンロック＆セーブ
+          auto &stats = RaidStats::GetInstance();
+          const int raidPayout =
+              (std::max)(0, stats.totalLootValue) +
+              stats.enemiesKilled * 1500 +
+              (stats.IsFreeExtractionStage() ? 3000 : 2000);
+          stats.bankRub += raidPayout;
+          if (stats.IsFreeExtractionStage() && activeIdx >= 0 &&
+              activeIdx < RaidStats::kMaxForwardLZs) {
+            stats.UnlockForwardLZ(activeIdx);
+          }
+          stats.SaveStash();
           scene_->TriggerCameraShake(kFlare.shakeDur, kFlare.shakeIntensity);
           TacticalAudio::Play2D("Resources/Audio/SE_Exfil_Complete.wav",
                                 kFlare.completeVol);
@@ -740,7 +823,10 @@ void EnvironmentSystem::UpdateExtractionGoal(float deltaTime) {
         }
       }
     } else if (!scene_->isGameCleared_) {
-      scene_->extractionTimer_ = GameConfig::Environment::kExtractionMaxTime;
+      scene_->extractionTimer_ =
+          RaidStats::GetInstance().IsFreeExtractionStage()
+              ? 5.0f
+              : GameConfig::Environment::kExtractionMaxTime;
       lastExfilCountdownSec_ = -1;
     }
   }
@@ -758,7 +844,8 @@ void EnvironmentSystem::UpdateExtractionGoal(float deltaTime) {
     }
   }
 
-  const bool unlocked = scene_->allTargetsDestroyed_;
+  const bool unlocked = scene_->allTargetsDestroyed_ ||
+                        RaidStats::GetInstance().IsFreeExtractionStage();
   const uint32_t flareSparkTex =
       (scene_->sparkStreakTextureIndex_ != TextureManager::kInvalidTextureIndex)
           ? scene_->sparkStreakTextureIndex_
@@ -913,13 +1000,30 @@ void EnvironmentSystem::UpdateRiverEffects(float deltaTime) {
           : scene_->particleTextureB;
   auto &rng = scene_->particleManager->GetRandomEngine();
 
+  const auto &stageCfg = RaidStats::GetInstance().stageConfig;
+  const float riverHalfW =
+      (GameConfig::Environment::kRiverZMax -
+       GameConfig::Environment::kRiverZMin) *
+      0.5f;
+  const float xMin = stageCfg.TutorialSigns
+                         ? kRiverFx.waveXRange.x
+                         : (std::max)(stageCfg.arenaMin.x,
+                                      (scene_->player_
+                                           ? scene_->player_->GetPosition().x
+                                           : 0.0f) -
+                                          40.0f);
+  const float xMax = stageCfg.TutorialSigns
+                         ? kRiverFx.waveXRange.y
+                         : (std::min)(stageCfg.arenaMax.x,
+                                      (scene_->player_
+                                           ? scene_->player_->GetPosition().x
+                                           : 0.0f) +
+                                          40.0f);
+
   riverWaveTimer_ += deltaTime;
   if (riverWaveTimer_ >= GameConfig::Environment::kRiverWaveInterval) {
-    std::uniform_real_distribution<float> zDist(
-        GameConfig::Environment::kRiverZMin,
-        GameConfig::Environment::kRiverZMax);
-    std::uniform_real_distribution<float> xDist(kRiverFx.waveXRange.x,
-                                                kRiverFx.waveXRange.y);
+    std::uniform_real_distribution<float> zOffDist(-riverHalfW, riverHalfW);
+    std::uniform_real_distribution<float> xDist(xMin, xMax);
     std::uniform_real_distribution<float> speedDist(
         GameConfig::Environment::kRiverWaveSpeedMin,
         GameConfig::Environment::kRiverWaveSpeedMax);
@@ -931,7 +1035,7 @@ void EnvironmentSystem::UpdateRiverEffects(float deltaTime) {
         if (IsNearBridgeDeckX(sx, kRiverFx.bridgeWaveClearance))
           continue;
         const Vector3 pos = {sx, GameConfig::Environment::kRiverWaveParticleY,
-                             zDist(rng)};
+                             stageCfg.GetRiverCenterZ(sx) + zOffDist(rng)};
         const float fs = RandRange(kRiverFx.foamScale.x, kRiverFx.foamScale.y);
         const Vector3 vel = {-speedDist(rng), 0.0f,
                              RandRange(-kRiverFx.foamVelZ, kRiverFx.foamVelZ)};
@@ -945,10 +1049,12 @@ void EnvironmentSystem::UpdateRiverEffects(float deltaTime) {
       const uint32_t sprayWispyTex =
           (wispyTex != TextureManager::kInvalidTextureIndex) ? wispyTex
                                                              : foamTex;
-      for (float pillarX : kBridgePillarUpstreamX) {
+      for (float bx : stageCfg.bridgeCenterXList) {
+        const float pillarX = bx + 1.5f;
         if (std::rand() % kRiverFx.pillarRollMod < kRiverFx.pillarRollChance) {
           const Vector3 pPos = {pillarX, GameConfig::Environment::kRiverSplashY,
-                                zDist(rng)};
+                                stageCfg.GetRiverCenterZ(pillarX) +
+                                    zOffDist(rng)};
           smokeMgr->EmitRealisticRiverSpray(rng, pPos, {-1.0f, 0.0f, 0.0f},
                                             kRiverFx.pillarSpraySpd, foamTex,
                                             sprayWispyTex);
@@ -964,7 +1070,7 @@ void EnvironmentSystem::UpdateRiverEffects(float deltaTime) {
       const Vector3 pos = {sx,
                            GameConfig::Environment::kRiverWaveParticleY +
                                kRiverFx.glintYOffset,
-                           zDist(rng)};
+                           stageCfg.GetRiverCenterZ(sx) + zOffDist(rng)};
       const float gs = RandRange(kRiverFx.glintScale.x, kRiverFx.glintScale.y);
       const Vector3 vel = {-speedDist(rng), 0.0f, 0.0f};
       const float life = RandRange(kPresetRiverGlint.lifeRange.x,
@@ -981,15 +1087,14 @@ void EnvironmentSystem::UpdateRiverEffects(float deltaTime) {
 
   riverSplashTimer_ += deltaTime;
   if (riverSplashTimer_ >= GameConfig::Environment::kRiverSplashInterval) {
-    std::uniform_real_distribution<float> rxDist(-kRiverFx.splashXRange,
-                                                 kRiverFx.splashXRange);
-    std::uniform_real_distribution<float> rzDist(
-        GameConfig::Environment::kRiverZMin,
-        GameConfig::Environment::kRiverZMax);
+    std::uniform_real_distribution<float> rxDist(xMin, xMax);
+    std::uniform_real_distribution<float> rzOffDist(-riverHalfW, riverHalfW);
     const float sx = rxDist(rng);
     if (!IsNearBridgeDeckX(sx, kRiverFx.bridgeWaveClearance) && smokeMgr) {
       smokeMgr->EmitRiverSplashDroplet(
-          rng, {sx, GameConfig::Environment::kRiverSplashY, rzDist(rng)},
+          rng,
+          {sx, GameConfig::Environment::kRiverSplashY,
+           stageCfg.GetRiverCenterZ(sx) + rzOffDist(rng)},
           foamTex);
     }
     riverSplashTimer_ = 0.0f;
@@ -1000,10 +1105,11 @@ void EnvironmentSystem::UpdateRiverEffects(float deltaTime) {
   if (riverMistTimer_ >= kRiverFx.mistInterval) {
     riverMistTimer_ = 0.0f;
     if (smokeMgr && wispyTex != TextureManager::kInvalidTextureIndex) {
-      const float mx = RandRange(kRiverFx.mistX.x, kRiverFx.mistX.y);
+      const float mx = RandRange(xMin, xMax);
       if (!IsNearBridgeDeckX(mx, kRiverFx.bridgeMistClearance)) {
         const Vector3 pos = {mx, kRiverFx.mistY,
-                             RandRange(kRiverFx.mistZ.x, kRiverFx.mistZ.y)};
+                             stageCfg.GetRiverCenterZ(mx) +
+                                 RandRange(-riverHalfW, riverHalfW)};
         const float initSc =
             RandRange(kRiverFx.mistScale.x, kRiverFx.mistScale.y);
         const float rotZ = RandRange(-kRiverFx.mistRotZ, kRiverFx.mistRotZ);

@@ -61,6 +61,7 @@ namespace GamePlayLevelLayout
 
 	struct EnemyRoleMatchRule { const char *typeName, *nameKeyword; bool isPatrol; Enemy::TacticalRole role; };
 	constexpr EnemyRoleMatchRule kEnemyRoleRules[] = {
+		{ "EnemySpawn_MidBoss",   "MidBoss",      false, Enemy::TacticalRole::MidBoss   },
 		{ "EnemySpawn_Warden",    "Warden",       false, Enemy::TacticalRole::Warden    },
 		{ "EnemySpawn_Rookie",    "Rookie",       false, Enemy::TacticalRole::Rookie    },
 		{ "EnemySpawn_Flanker",   "Flanker",      true,  Enemy::TacticalRole::Flanker   },

@@ -13,10 +13,12 @@ class AppParticleManager;
 /// </summary>
 enum class LootType
 {
-    Medkit,    // 救急キット (IFAK)
-    AmmoBox,   // 予備弾薬箱 (7.62x39mm AP)
-    GoldDuck,  // 金の鴨像 (高額換金レリック)
-    Roubles    // 現金 (ルーブル紙幣)
+    Medkit,     // 救急キット (IFAK)
+    AmmoBox,    // 予備弾薬箱 (5.56mm)
+    GoldDuck,   // 黄金アヒル像 (高額換金レリック)
+    Roubles,    // 高価値アイテム・現金（軍用無線機 / 暗号USB / 戦術GPU / 機密書類 / 現金束）
+    ArmorPlate, // 防弾プレート (+25 ARMOR)
+    EnergyStim  // エナジードリンク (12秒間スタミナ無限・移動速度+18%)
 };
 
 /// <summary>

@@ -203,6 +203,7 @@ private:
     void UpdatePlayerReloadAndMovementEffects(float deltaTime);
     bool ComputePlayerCoverState(const Vector3& playerPos) const;
     void UpdateEnemiesAndSquadTactics(float deltaTime, WindowAPI* windowAPI, const Vector3* target, bool isPlayerInCover);
+    void AssignEnemySquads();
     void UpdateCameraAndAim(float realDeltaTime);
     void UpdateSceneLightingAndTexts(float deltaTime);
 
@@ -247,6 +248,8 @@ private:
     std::unique_ptr<Object3d> extractionPadObject_;
     uint32_t extractionPadTextureIndex_ = 0;
     std::unique_ptr<Object3d> extractionSignalFlareObject_;
+    std::vector<std::unique_ptr<Object3d>> extraExtractionPads_;
+    std::vector<std::unique_ptr<Object3d>> extraExtractionFlares_;
     std::unique_ptr<HitEffect> hitEffect_;
 
     // --- パーティクル & スプライト ---
@@ -308,6 +311,13 @@ private:
     float extractionTimer_ = kExtractionMaxTime;
     float extractionUnlockBannerTimer_ = 0.0f;
     bool isPlayerInExtractionZone_ = false;
+    bool isOnOptionalRelayPad_ = false;
+    bool optionalRelayExfilRequested_ = false;
+    float combatAlertMusicTimer_ = 0.0f;
+    int prevGoldDucksLooted_ = 0;
+    float squadTacticsTimer_ = 0.0f;
+    float squadRadioCalloutCooldown_ = 0.0f;
+    std::vector<bool> squadLeaderWasAlive_;
     bool isDeathSequenceActive_ = false;
     float deathSequenceTimer_ = 0.0f;
     float sceneEntranceFadeTimer_ = kSceneEntranceFadeDuration; // シーン入場時のフェードインタイマー

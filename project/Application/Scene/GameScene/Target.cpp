@@ -1,4 +1,5 @@
 #include "Target.h"
+#include "Application/Config/AppFastObjLoader.h"
 #include "TextureManager.h"
 
 namespace
@@ -18,8 +19,8 @@ void Target::Initialize(Object3dCom* object3dCom, Camera* camera, const Vector3&
     position_ = position;
     radius_ = radius;
 
-    // shooting_target.obj (木脚スタンド付きの立体射撃標的) を使用
-    Object3d::ModelData model = Object3d::LoadObjFile(kResourceDir, kTargetModelFile);
+    // shooting_target.obj (木脚スタンド付きの立体射撃標的) を高速キャッシュ経由で使用
+    Object3d::ModelData model = AppFastObjLoader::LoadObjCached(kResourceDir, kTargetModelFile);
     model.material.textureFilePath = kTargetTexturePath;
 
     defaultTextureIndex_ = TextureManager::GetInstance()->Load(kTargetTexturePath);

@@ -8,8 +8,13 @@
 #include <memory>
 #include <string>
 
+class DirectXCom;
+
 class Obstacle {
 public:
+  static void PrepareSharedMasters(DirectXCom *dx);
+  static void ClearSharedMasters();
+
   void Initialize(Object3dCom *object3dCom, Camera *camera,
                   const Vector3 &position, float radius,
                   const std::string &modelFilename = "fence.obj",

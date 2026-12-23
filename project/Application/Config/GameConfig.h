@@ -73,12 +73,12 @@ namespace GameConfig
         constexpr float kDefaultMaxStamina             = 100.0f;
         constexpr float kMoveSpeed                     = 0.05f;  // 通常移動速度
         constexpr float kHolsterSpeedMultiplier        = 1.30f;  // [C] 銃収納ダッシュ時の移動速度倍率 (Escape from Duckov準拠)
-        constexpr float kSprintSpeedMultiplier         = 1.65f;  // [LSHIFT] 全力ダッシュ時の移動速度倍率
-        constexpr float kSprintHolsterBonusMultiplier  = 1.10f;  // [C] 銃収納＋[LSHIFT] 併用時の追加倍率
-        constexpr float kSprintStaminaCostPerSec       = 22.0f;  // [LSHIFT] ダッシュ時の毎秒スタミナ消費量
-        constexpr float kSprintResumeStamina           = 20.0f;  // 息切れ後に再ダッシュ可能になるスタミナ閾値
+        constexpr float kSprintSpeedMultiplier         = 2.10f;  // [LSHIFT] 全力ダッシュ時の移動速度倍率 (広域レイド快適化)
+        constexpr float kSprintHolsterBonusMultiplier  = 1.12f;  // [C] 銃収納＋[LSHIFT] 併用時の追加倍率
+        constexpr float kSprintStaminaCostPerSec       = 13.0f;  // [LSHIFT] ダッシュ時の毎秒スタミナ消費量
+        constexpr float kSprintResumeStamina           = 18.0f;  // 息切れ後に再ダッシュ可能になるスタミナ閾値
         constexpr float kColliderRadius                = 0.38f;  // 衝突判定球半径 (通路通行をスムーズ化)
-        constexpr float kStaminaRegenRate              = 18.0f;  // 毎秒スタミナ回復量
+        constexpr float kStaminaRegenRate              = 28.0f;  // 毎秒スタミナ回復量
 
         // 回避ローリング (Dodge Roll)
         constexpr float kDodgeDuration                 = 0.4f;   // 回避所要時間 (秒)

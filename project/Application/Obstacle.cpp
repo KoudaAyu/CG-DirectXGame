@@ -14,10 +14,27 @@
 #include <filesystem>
 #include <unordered_map>
 
-// 重複ロードを防ぎシーン遷移を爆速化するための静的モデル＆AABBキャッシュ
+// 重複ロードを防ぎシーン遷移を爆速化するための静的モデル＆AABB＆共有GPUバッファキャッシュ
 static std::unordered_map<std::string, Object3d::ModelData> sModelCache;
 static std::unordered_map<std::string, std::pair<Vector3, Vector3>>
     sModelBoundsCache;
+static std::unordered_map<std::string, std::unique_ptr<Object3d>>
+    sSharedMasterCache;
+static std::unordered_map<std::string, bool> sModelExistsCache;
+static std::unordered_map<std::string, std::pair<std::string, std::string>>
+    sResolvedModelPathCache;
+
+void Obstacle::PrepareSharedMasters(DirectXCom *dx) {
+  if (!dx)
+    return;
+  for (auto &[key, master] : sSharedMasterCache) {
+    if (master) {
+      master->PrepareConstantBuffers(dx);
+    }
+  }
+}
+
+void Obstacle::ClearSharedMasters() { sSharedMasterCache.clear(); }
 
 namespace {
 // リソースパス定数
@@ -161,9 +178,21 @@ bool HasSubstring(const std::string &str, const char *sub) {
 }
 
 bool HasModelResource(const std::string &filename) {
-  return std::filesystem::exists(std::string(kResourceDir) + "/" + filename) ||
-         std::filesystem::exists(std::string(kProjectResourcePrefix) +
-                                 filename);
+  const std::string &folder = RaidStats::GetInstance().stageConfig.folder;
+  const std::string key = folder + "|" + filename;
+  auto it = sModelExistsCache.find(key);
+  if (it != sModelExistsCache.end()) {
+    return it->second;
+  }
+  const bool exists =
+      std::filesystem::exists(std::string(kResourceDir) + "/" + folder + "/" +
+                              filename) ||
+      std::filesystem::exists(std::string(kProjectResourcePrefix) + folder +
+                              "/" + filename) ||
+      std::filesystem::exists(std::string(kResourceDir) + "/" + filename) ||
+      std::filesystem::exists(std::string(kProjectResourcePrefix) + filename);
+  sModelExistsCache.emplace(key, exists);
+  return exists;
 }
 
 uint32_t SpatialTreeHash(const Vector3 &p) {
@@ -177,6 +206,15 @@ uint32_t SpatialTreeHash(const Vector3 &p) {
 
 std::string ResolveTextureForModel(const std::string &visualFilename,
                                    const std::string &mtlTexturePath) {
+  if (HasSubstring(visualFilename, "pond_water") ||
+      HasSubstring(visualFilename, "creek_water"))
+    return "Resources/duckov_river_water.png";
+  if (HasSubstring(visualFilename, "pond_bank") ||
+      HasSubstring(visualFilename, "creek_bank") ||
+      HasSubstring(visualFilename, "hill_rock"))
+    return "Resources/duckov_river_bank_rock.png";
+  if (HasSubstring(visualFilename, "hill_cap"))
+    return kTexGrass;
   if (HasSubstring(visualFilename, "ground") ||
       HasSubstring(visualFilename, "plane"))
     return kTexGrass;
@@ -306,10 +344,59 @@ void Obstacle::Initialize(Object3dCom *object3dCom, Camera *camera,
   }
   isBirchTree_ = HasSubstring(visualFilename, "birch");
 
-  auto it = sModelCache.find(visualFilename);
+  const auto &stageCfg = RaidStats::GetInstance().stageConfig;
+  const bool isPondWater = HasSubstring(filename, "pond_water");
+  const bool isPondBank = HasSubstring(filename, "pond_bank");
+  const bool isCreekWater = HasSubstring(filename, "creek_water");
+  const bool isCreekBank = HasSubstring(filename, "creek_bank");
+  const bool isHillRock = HasSubstring(filename, "hill_rock");
+  const bool isHillCap = HasSubstring(filename, "hill_cap");
+  const bool useCurvedStageRiver =
+      !stageCfg.TutorialSigns && !isPondWater && !isPondBank &&
+      !isCreekWater && !isCreekBank &&
+      (HasSubstring(filename, "river") || HasSubstring(filename, "water"));
+  std::string modelDir = kResourceDir;
+  std::string cacheKey = visualFilename;
+  const std::string lookupKey =
+      stageCfg.folder + "|" + (useCurvedStageRiver ? "curved|" : "") +
+      visualFilename;
+  auto pathIt = sResolvedModelPathCache.find(lookupKey);
+  if (pathIt != sResolvedModelPathCache.end()) {
+    modelDir = pathIt->second.first;
+    visualFilename = pathIt->second.second;
+    cacheKey = (modelDir == kResourceDir)
+                   ? visualFilename
+                   : (stageCfg.folder + "/" + visualFilename);
+  } else {
+    const std::string stageDir =
+        std::string(kResourceDir) + "/" + stageCfg.folder;
+    const std::string projStageDir =
+        std::string(kProjectResourcePrefix) + stageCfg.folder;
+    if (useCurvedStageRiver) {
+      if (std::filesystem::exists(stageDir + "/river_curved.obj")) {
+        modelDir = stageDir;
+        visualFilename = "river_curved.obj";
+        cacheKey = stageCfg.folder + "/river_curved.obj";
+      } else if (std::filesystem::exists(projStageDir + "/river_curved.obj")) {
+        modelDir = projStageDir;
+        visualFilename = "river_curved.obj";
+        cacheKey = stageCfg.folder + "/river_curved.obj";
+      }
+    } else if (std::filesystem::exists(stageDir + "/" + visualFilename)) {
+      modelDir = stageDir;
+      cacheKey = stageCfg.folder + "/" + visualFilename;
+    } else if (std::filesystem::exists(projStageDir + "/" + visualFilename)) {
+      modelDir = projStageDir;
+      cacheKey = stageCfg.folder + "/" + visualFilename;
+    }
+    sResolvedModelPathCache.emplace(
+        lookupKey, std::make_pair(modelDir, visualFilename));
+  }
+
+  auto it = sModelCache.find(cacheKey);
   if (it == sModelCache.end()) {
     Object3d::ModelData loaded =
-        AppFastObjLoader::LoadObjCached(kResourceDir, visualFilename);
+        AppFastObjLoader::LoadObjCached(modelDir, visualFilename);
     loaded.material.textureFilePath =
         ResolveTextureForModel(visualFilename, loaded.material.textureFilePath);
     loaded.material.textureIndex =
@@ -326,31 +413,30 @@ void Obstacle::Initialize(Object3dCom *object3dCom, Camera *camera,
     loaded.boundingRadius = std::sqrt(maxDistSq);
     if (HasSubstring(visualFilename, "ground") ||
         HasSubstring(visualFilename, "plane") ||
-        HasSubstring(visualFilename, "river")) {
+        HasSubstring(visualFilename, "river") ||
+        HasSubstring(visualFilename, "creek") ||
+        HasSubstring(visualFilename, "pond")) {
       loaded.boundingRadius =
-          (std::max)(loaded.boundingRadius, kTerrainMinBoundingRadius);
+          (std::max)(loaded.boundingRadius, 2600.0f);
     } else if (loaded.boundingRadius < kSmallPropRadiusThreshold) {
       loaded.boundingRadius = kSmallPropMinBoundingRad;
     }
 
-    it = sModelCache.emplace(visualFilename, std::move(loaded)).first;
+    it = sModelCache.emplace(cacheKey, std::move(loaded)).first;
   }
 
   const Object3d::ModelData &model = it->second;
 
-  baseScale_ = {scale.x * radius_, scale.y * radius_, scale.z * radius_};
+  baseScale_ = (useCurvedStageRiver && visualFilename == "river_curved.obj")
+                   ? Vector3{1.0f, 1.0f, 1.0f}
+                   : Vector3{scale.x * radius_, scale.y * radius_,
+                             scale.z * radius_};
   isBroken_ = false;
   hitFlinchTimer_ = 0.0f;
 
-  object3d_ = std::make_unique<Object3d>();
-  object3d_->Initialize(object3dCom, model);
-  object3d_->SetCamera(camera);
-  object3d_->SetTranslate(position_);
-  object3d_->SetRotate(rotation_);
-  object3d_->SetScale(baseScale_);
-
   const bool isRiverOrWater =
-      HasSubstring(filename, "river") || HasSubstring(filename, "water");
+      !isPondWater && !isPondBank && !isCreekWater && !isCreekBank &&
+      (HasSubstring(filename, "river") || HasSubstring(filename, "water"));
   const bool isGroundOrPlane =
       HasSubstring(filename, "ground") || HasSubstring(filename, "plane");
   const bool isTreeVisual = isTree_ || HasSubstring(visualFilename, "tree") ||
@@ -363,46 +449,98 @@ void Obstacle::Initialize(Object3dCom *object3dCom, Camera *camera,
   const bool isWatchtower = HasSubstring(filename, "watchtower") ||
                             HasSubstring(filename, "WatchTower");
 
-  // マットな自然地表（芝生・水中川底）はsRGBスペキュラ白飛びを防ぎテクスチャ本来の陰影・AOを活かし、
-  // 立体構造物（柵・コンテナ・木造橋・監視塔・土嚢・針葉樹等）にはHalf-Lambert太陽光ライティングを適用
-  if (isRiverOrWater || isGroundOrPlane) {
-    object3d_->SetReflectionFactor(0.0f);
-    object3d_->SetEnableLighting(false);
-    object3d_->SetAllowWireframeOverlay(false);
-  } else if (isTreeVisual) {
-    auto &treeLight = object3d_->GetLightData();
-    treeLight.directionalLight.direction = kSunLightDirection;
-    treeLight.directionalLight.intensity = kLowSpecLightIntensity;
-    treeLight.pointLight.intensity = 0.0f;
-    object3d_->SetColor(kTreeBaseLightColor);
-    object3d_->SetReflectionFactor(0.0f);
-    object3d_->SetEnableLighting(true);
-    object3d_->SetAllowWireframeOverlay(false);
-  } else if (isFence || HasSubstring(filename, "container") ||
-             HasSubstring(filename, "barrel")) {
-    object3d_->SetReflectionFactor(kMetalReflectionFactor);
-    object3d_->SetFresnelF0(kMetalFresnelF0);
-    object3d_->SetEnableLighting(true);
-  } else if (isBridge) {
-    auto &bridgeLight = object3d_->GetLightData();
-    bridgeLight.directionalLight.direction = kSunLightDirection;
-    bridgeLight.directionalLight.intensity = kLowSpecLightIntensity;
-    bridgeLight.pointLight.intensity = 0.0f;
-    object3d_->SetColor(kBridgeLightColor);
-    object3d_->SetReflectionFactor(0.0f);
-    object3d_->SetEnableLighting(true);
-  } else if (HasSubstring(filename, "crate")) {
-    // 木箱天面のBlinn-Phong白色スペキュラ潰れを抑制し、天面・側面とも木目とステンシルが鮮明に見えるマット木材ライティング
-    auto &crateLight = object3d_->GetLightData();
-    crateLight.directionalLight.direction = kSunLightDirection;
-    crateLight.directionalLight.intensity = kLowSpecLightIntensity;
-    crateLight.pointLight.intensity = 0.0f;
-    object3d_->SetReflectionFactor(0.0f);
-    object3d_->SetEnableLighting(true);
+  // 静的障害物（柵・土嚢・コンテナ・橋・地面・丘・池など）は GPU 頂点/定数バッファをマスタ共有し初回ロードを大幅高速化
+  const bool canShareMaster = !isTree_ && !isTreeVisual &&
+                              !HasSubstring(filename, "crate") &&
+                              !HasSubstring(filename, "barrel") &&
+                              !isRiverOrWater;
+
+  auto configureMaterialOn = [&](Object3d *targetObj) {
+    if (isPondWater || isCreekWater) {
+      auto &waterLight = targetObj->GetLightData();
+      waterLight.directionalLight.direction = kSunLightDirection;
+      waterLight.directionalLight.intensity = 0.12f;
+      waterLight.pointLight.intensity = 0.0f;
+      targetObj->SetReflectionFactor(0.016f);
+      targetObj->SetFresnelF0(0.02f);
+      targetObj->SetEnableLighting(true);
+      targetObj->SetAllowWireframeOverlay(false);
+    } else if (isPondBank || isCreekBank || isHillRock || isHillCap) {
+      auto &terrainLight = targetObj->GetLightData();
+      terrainLight.directionalLight.direction = kSunLightDirection;
+      terrainLight.directionalLight.intensity =
+          (isPondBank || isCreekBank) ? 0.04f : 0.05f;
+      terrainLight.pointLight.intensity = 0.0f;
+      targetObj->SetReflectionFactor(0.0f);
+      targetObj->SetEnableLighting(true);
+      targetObj->SetAllowWireframeOverlay(false);
+    } else if (isRiverOrWater || isGroundOrPlane) {
+      targetObj->SetReflectionFactor(0.0f);
+      targetObj->SetEnableLighting(false);
+      targetObj->SetAllowWireframeOverlay(false);
+    } else if (isTreeVisual) {
+      auto &treeLight = targetObj->GetLightData();
+      treeLight.directionalLight.direction = kSunLightDirection;
+      treeLight.directionalLight.intensity = kLowSpecLightIntensity;
+      treeLight.pointLight.intensity = 0.0f;
+      targetObj->SetColor(kTreeBaseLightColor);
+      targetObj->SetReflectionFactor(0.0f);
+      targetObj->SetEnableLighting(true);
+      targetObj->SetAllowWireframeOverlay(false);
+    } else if (isFence || HasSubstring(filename, "container") ||
+               HasSubstring(filename, "barrel")) {
+      auto &metalLight = targetObj->GetLightData();
+      metalLight.directionalLight.direction = kSunLightDirection;
+      metalLight.pointLight.intensity = 0.0f;
+      targetObj->SetReflectionFactor(kMetalReflectionFactor);
+      targetObj->SetFresnelF0(kMetalFresnelF0);
+      targetObj->SetEnableLighting(true);
+    } else if (isBridge) {
+      auto &bridgeLight = targetObj->GetLightData();
+      bridgeLight.directionalLight.direction = kSunLightDirection;
+      bridgeLight.directionalLight.intensity = kLowSpecLightIntensity;
+      bridgeLight.pointLight.intensity = 0.0f;
+      targetObj->SetColor(kBridgeLightColor);
+      targetObj->SetReflectionFactor(0.0f);
+      targetObj->SetEnableLighting(true);
+    } else if (HasSubstring(filename, "crate")) {
+      // 木箱天面のBlinn-Phong白色スペキュラ潰れを抑制し、天面・側面とも木目とステンシルが鮮明に見えるマット木材ライティング
+      auto &crateLight = targetObj->GetLightData();
+      crateLight.directionalLight.direction = kSunLightDirection;
+      crateLight.directionalLight.intensity = kLowSpecLightIntensity;
+      crateLight.pointLight.intensity = 0.0f;
+      targetObj->SetReflectionFactor(0.0f);
+      targetObj->SetEnableLighting(true);
+    } else {
+      auto &propLight = targetObj->GetLightData();
+      propLight.directionalLight.direction = kSunLightDirection;
+      propLight.pointLight.intensity = 0.0f;
+      targetObj->SetReflectionFactor(0.0f);
+      targetObj->SetEnableLighting(true);
+    }
+  };
+
+  Object3d *createdSharedMaster = nullptr;
+  object3d_ = std::make_unique<Object3d>();
+  if (canShareMaster) {
+    auto masterIt = sSharedMasterCache.find(cacheKey);
+    if (masterIt == sSharedMasterCache.end()) {
+      auto master = std::make_unique<Object3d>();
+      master->Initialize(object3dCom, model);
+      master->SetCamera(camera);
+      configureMaterialOn(master.get());
+      createdSharedMaster = master.get();
+      masterIt = sSharedMasterCache.emplace(cacheKey, std::move(master)).first;
+    }
+    object3d_->InitializeShared(object3dCom, masterIt->second.get());
   } else {
-    object3d_->SetReflectionFactor(0.0f);
-    object3d_->SetEnableLighting(true);
+    object3d_->Initialize(object3dCom, model);
+    configureMaterialOn(object3d_.get());
   }
+  object3d_->SetCamera(camera);
+  object3d_->SetTranslate(position_);
+  object3d_->SetRotate(rotation_);
+  object3d_->SetScale(baseScale_);
 
   // 頂点配列からモデル本来の正確な最小・最大座標 (AABB)
   // を自動計算（モデル単位でキャッシュ再利用）
@@ -489,30 +627,180 @@ void Obstacle::Initialize(Object3dCom *object3dCom, Camera *camera,
                                  kBridgeRailingBaseSize.z * worldScale.z};
     const float railX = kBridgeRailingOffsetX * worldScale.x;
     const float railY = kBridgeRailingOffsetY * worldScale.y;
-    registerBoxCollider(railingSize, {-railX, railY, 0.0f}, &rot1_);
-    registerBoxCollider(railingSize, {railX, railY, 0.0f}, &rot1_);
+    const float cs = std::cos(rot1_.y);
+    const float sn = std::sin(rot1_.y);
+    registerBoxCollider(railingSize, {-railX * cs, railY, railX * sn}, &rot1_);
+    registerBoxCollider(railingSize, {railX * cs, railY, -railX * sn}, &rot1_);
+  } else if (isPondWater) {
+    // 森林の池：弾丸は水上を飛び越えつつ、歩行者・敵兵の進入だけ防ぐ低床コライダー（楕円を隙間なく埋める3枚構成）
+    registerBoxCollider({boxSize.x * 0.90f, kRiverBarrierHeight,
+                         boxSize.z * 0.58f},
+                        {0.0f, kRiverBarrierCenterY, 0.0f}, &rotation_);
+    registerBoxCollider({boxSize.x * 0.58f, kRiverBarrierHeight,
+                         boxSize.z * 0.90f},
+                        {0.0f, kRiverBarrierCenterY, 0.0f}, &rotation_);
+    registerBoxCollider({boxSize.x * 0.74f, kRiverBarrierHeight,
+                         boxSize.z * 0.74f},
+                        {0.0f, kRiverBarrierCenterY, 0.0f}, &rotation_);
+  } else if (isCreekWater) {
+    // 分岐支流：Catmull-Rom曲線に沿って低床コライダーを配置し、木橋の欄干外縁(bridge.z ± 1.28m)で厳密に区切ることで
+    // 「橋の上はスムーズに渡れる」かつ「橋のすぐ上下や水中に絶対踏み込めない」水密判定を実現
+    constexpr float kCreekBridgeGapHalfZ = 1.28f;
+    for (const auto &br : stageCfg.riverBranches) {
+      if (br.points.size() < 2)
+        continue;
+      const float colW = br.halfWidth * 1.92f;
+
+      // 見た目(stage2_creek_water.obj)と同じCatmull-Rom補間で中心線をサンプリング
+      std::vector<Vector3> curvePts;
+      const int nPts = static_cast<int>(br.points.size());
+      constexpr int kSubPerSeg = 4;
+      for (int i = 0; i < nPts - 1; ++i) {
+        const Vector3 &p0 = br.points[(std::max)(0, i - 1)];
+        const Vector3 &p1 = br.points[i];
+        const Vector3 &p2 = br.points[i + 1];
+        const Vector3 &p3 = br.points[(std::min)(nPts - 1, i + 2)];
+        const int steps = (i < nPts - 2) ? kSubPerSeg : (kSubPerSeg + 1);
+        for (int s = 0; s < steps; ++s) {
+          const float t = static_cast<float>(s) / static_cast<float>(kSubPerSeg);
+          const float t2 = t * t;
+          const float t3 = t2 * t;
+          const float cx =
+              0.5f * ((2.0f * p1.x) + (-p0.x + p2.x) * t +
+                      (2.0f * p0.x - 5.0f * p1.x + 4.0f * p2.x - p3.x) * t2 +
+                      (-p0.x + 3.0f * p1.x - 3.0f * p2.x + p3.x) * t3);
+          const float cz =
+              0.5f * ((2.0f * p1.z) + (-p0.z + p2.z) * t +
+                      (2.0f * p0.z - 5.0f * p1.z + 4.0f * p2.z - p3.z) * t2 +
+                      (-p0.z + 3.0f * p1.z - 3.0f * p2.z + p3.z) * t3);
+          curvePts.push_back({cx, 0.0f, cz});
+        }
+      }
+
+      auto emitSubSegment = [&](const Vector3 &sa, const Vector3 &sb) {
+        const float sdx = sb.x - sa.x;
+        const float sdz = sb.z - sa.z;
+        const float segZSpan = std::abs(sdz);
+        const float segLen = std::sqrt(sdx * sdx + sdz * sdz);
+        if (segLen < 0.25f)
+          return;
+        const int slices =
+            (std::max)(1, static_cast<int>(std::ceil(segLen / 2.2f)));
+        for (int k = 0; k < slices; ++k) {
+          const float t0 = static_cast<float>(k) / static_cast<float>(slices);
+          const float t1 =
+              static_cast<float>(k + 1) / static_cast<float>(slices);
+          const float tm = 0.5f * (t0 + t1);
+          const float wx = sa.x + sdx * tm;
+          const float wz = sa.z + sdz * tm;
+          const float boxZ = (std::max)(0.45f, segZSpan / static_cast<float>(slices));
+          registerBoxCollider({colW, kRiverBarrierHeight, boxZ},
+                              {wx - position_.x, kRiverBarrierCenterY,
+                               wz - position_.z},
+                              &rot1_);
+        }
+      };
+
+      for (size_t i = 0; i + 1 < curvePts.size(); ++i) {
+        const Vector3 &a = curvePts[i];
+        const Vector3 &b = curvePts[i + 1];
+        // この曲線サブ区間と交差する木橋の [gapMinZ, gapMaxZ] を厳密に除外して分割配置
+        std::vector<std::pair<float, float>> intervals = {{0.0f, 1.0f}};
+        for (const auto &brg : br.bridges) {
+          const float midX = 0.5f * (a.x + b.x);
+          if (std::abs(midX - brg.x) > 4.5f)
+            continue;
+          const float dz = b.z - a.z;
+          if (std::abs(dz) < 1e-4f)
+            continue;
+          float tLow = (brg.z - kCreekBridgeGapHalfZ - a.z) / dz;
+          float tHigh = (brg.z + kCreekBridgeGapHalfZ - a.z) / dz;
+          if (tLow > tHigh)
+            std::swap(tLow, tHigh);
+          if (tHigh <= 0.0f || tLow >= 1.0f)
+            continue;
+          std::vector<std::pair<float, float>> next;
+          for (const auto &[u0, u1] : intervals) {
+            if (tHigh <= u0 || tLow >= u1) {
+              next.push_back({u0, u1});
+            } else {
+              if (tLow > u0 + 0.01f)
+                next.push_back({u0, (std::min)(u1, tLow)});
+              if (tHigh < u1 - 0.01f)
+                next.push_back({(std::max)(u0, tHigh), u1});
+            }
+          }
+          intervals = std::move(next);
+        }
+        for (const auto &[u0, u1] : intervals) {
+          Vector3 sa = {a.x + (b.x - a.x) * u0, 0.0f,
+                        a.z + (b.z - a.z) * u0};
+          Vector3 sb = {a.x + (b.x - a.x) * u1, 0.0f,
+                        a.z + (b.z - a.z) * u1};
+          emitSubSegment(sa, sb);
+        }
+      }
+    }
+  } else if (isPondBank || isCreekBank || isHillCap) {
+    // 池・支流の岩岸・丘の草頂部：視覚レイヤー専用（当たり判定は水面／岩山ベースが担当）
+  } else if (isHillRock) {
+    // 岩と草の丘：弾丸も遮るハードカバー＆NavMesh迂回用の丸み近似コライダー（十字2枚）
+    const float h = (std::max)(boxSize.y, 2.6f);
+    registerBoxCollider({boxSize.x * 0.76f, h, boxSize.z * 0.54f},
+                        {0.0f, h * 0.5f, 0.0f}, &rotation_);
+    registerBoxCollider({boxSize.x * 0.54f, h, boxSize.z * 0.76f},
+                        {0.0f, h * 0.5f, 0.0f}, &rotation_);
   } else if (isRiverOrWater || HasSubstring(filename, "River")) {
     // 川：足元高さのみ侵入不可コライダーを配置し、ステージ内の全橋（stage_layout.json由来）の通路を開放する
-    const float riverHalfWidth = scale.x * 0.5f;
-    const auto &bridges =
-        RaidStats::GetInstance().stageConfig.bridgeCenterXList;
-    float cursorX = -riverHalfWidth;
-    for (float bridgeX : bridges) {
-      const float gapStart = bridgeX - kBridgeWalkwayHalfWidth;
-      const float gapEnd = bridgeX + kBridgeWalkwayHalfWidth;
-      if (gapStart > cursorX + kMinRiverSegmentWidth) {
-        const float segW = gapStart - cursorX;
-        registerBoxCollider({segW, kRiverBarrierHeight, scale.z},
-                            {cursorX + segW * 0.5f, kRiverBarrierCenterY, 0.0f},
-                            &rot1_);
+    if (!stageCfg.TutorialSigns) {
+      // 蛇行河川（Stage 2）：橋の隙間 [bridgeX ± halfW] を厳密に除外した区間だけを3.5m刻みで分割配置
+      const float minX = (std::min)(stageCfg.arenaMin.x - 10.0f, -135.0f);
+      const float maxX = (std::max)(stageCfg.arenaMax.x + 10.0f, 135.0f);
+      auto addCurvedSpan = [&](float x0, float x1) {
+        if (x1 <= x0 + 0.25f)
+          return;
+        const int segs =
+            (std::max)(1, static_cast<int>(std::ceil((x1 - x0) / 3.5f)));
+        const float subW = (x1 - x0) / static_cast<float>(segs);
+        for (int s = 0; s < segs; ++s) {
+          const float cx = x0 + (static_cast<float>(s) + 0.5f) * subW;
+          const float zOff = stageCfg.GetRiverCenterZ(cx) - position_.z;
+          registerBoxCollider({subW, kRiverBarrierHeight, scale.z},
+                              {cx, kRiverBarrierCenterY, zOff}, &rot1_);
+        }
+      };
+
+      const auto &bridges = stageCfg.bridgeCenterXList;
+      float cursorX = minX;
+      for (float bridgeX : bridges) {
+        const float gapStart = bridgeX - (kBridgeWalkwayHalfWidth + 0.25f);
+        const float gapEnd = bridgeX + (kBridgeWalkwayHalfWidth + 0.25f);
+        addCurvedSpan(cursorX, gapStart);
+        cursorX = (std::max)(cursorX, gapEnd);
       }
-      cursorX = (std::max)(cursorX, gapEnd);
-    }
-    if (riverHalfWidth > cursorX + kMinRiverSegmentWidth) {
-      const float segW = riverHalfWidth - cursorX;
-      registerBoxCollider({segW, kRiverBarrierHeight, scale.z},
-                          {cursorX + segW * 0.5f, kRiverBarrierCenterY, 0.0f},
-                          &rot1_);
+      addCurvedSpan(cursorX, maxX);
+    } else {
+      const float riverHalfWidth = scale.x * 0.5f;
+      const auto &bridges = stageCfg.bridgeCenterXList;
+      float cursorX = -riverHalfWidth;
+      for (float bridgeX : bridges) {
+        const float gapStart = bridgeX - kBridgeWalkwayHalfWidth;
+        const float gapEnd = bridgeX + kBridgeWalkwayHalfWidth;
+        if (gapStart > cursorX + kMinRiverSegmentWidth) {
+          const float segW = gapStart - cursorX;
+          registerBoxCollider({segW, kRiverBarrierHeight, scale.z},
+                              {cursorX + segW * 0.5f, kRiverBarrierCenterY,
+                               0.0f},
+                              &rot1_);
+        }
+        cursorX = (std::max)(cursorX, gapEnd);
+      }
+      if (riverHalfWidth > cursorX + kMinRiverSegmentWidth) {
+        const float segW = riverHalfWidth - cursorX;
+        registerBoxCollider(
+            {segW, kRiverBarrierHeight, scale.z},
+            {cursorX + segW * 0.5f, kRiverBarrierCenterY, 0.0f}, &rot1_);
+      }
     }
   } else if (isGroundOrPlane || HasSubstring(filename, "Shore")) {
     // 地面・床面：通行可能エリアのため、障害物コライダーは登録しない
@@ -558,8 +846,16 @@ void Obstacle::Initialize(Object3dCom *object3dCom, Camera *camera,
       }
     }
     if (!matchedPropColor) {
-      if (isRiverOrWater || HasSubstring(filename, "River") ||
-          HasSubstring(filename, "Shore"))
+      if (isPondWater || isCreekWater)
+        baseColor_ = {7.50f, 8.15f, 8.30f, 0.74f};
+      else if (isPondBank || isCreekBank)
+        baseColor_ = {24.0f, 24.5f, 23.5f, 1.0f};
+      else if (isHillRock)
+        baseColor_ = {19.5f, 20.5f, 18.5f, 1.0f};
+      else if (isHillCap)
+        baseColor_ = {16.0f, 18.2f, 14.5f, 1.0f};
+      else if (isRiverOrWater || HasSubstring(filename, "River") ||
+               HasSubstring(filename, "Shore"))
         baseColor_ = kRiverBedColor;
       else if (isBridge)
         baseColor_ = kBridgeLightColor;
@@ -572,6 +868,9 @@ void Obstacle::Initialize(Object3dCom *object3dCom, Camera *camera,
     }
   }
 
+  if (createdSharedMaster) {
+    createdSharedMaster->SetColor(baseColor_);
+  }
   object3d_->SetColor(baseColor_);
   object3d_->Update();
 }

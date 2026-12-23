@@ -913,7 +913,8 @@ void CollisionSystem::ResolveBulletCollisions()
 								fp.targetScale = sc * 0.90f;
 								fp.transform.SetScale({ sc * CombatHit::kFeatherAspect.x, sc * CombatHit::kFeatherAspect.y, 1.0f });
 								fp.velocity = bulletDir * RandRange(0.8f, 2.4f) + Vector3{ RandRange(-2.0f, 2.0f), RandRange(1.3f, 3.2f), RandRange(-2.0f, 2.0f) };
-								fp.color = (f % 3 == 0) ? CombatHit::kFeatherWhiteCol : CombatHit::kFeatherYellowCol;
+								const Vector4 roleFeather = enemy->GetFeatherColor();
+								fp.color = (f % 3 == 0) ? CombatHit::kFeatherWhiteCol : roleFeather;
 								fp.endColor = { fp.color.x, fp.color.y, fp.color.z, 0.0f };
 								fp.hasColorShift = true;
 								fp.lifeTime = RandRange(1.05f, 1.75f);
@@ -930,32 +931,59 @@ void CollisionSystem::ResolveBulletCollisions()
 						}
 					}
 
+					if (scene_->player_)
+					{
+						scene_->player_->TriggerHitConfirm(enemy->IsDead(), isCritical);
+					}
+
 					if (enemy->IsDead())
 					{
 						TacticalAudio::Play2D(CombatHit::kSeKillConfirm, CombatHit::kKillConfirmVol, CombatHit::kKillConfirmCooldownMs);
+						const bool isWarden  = (enemy->GetTacticalRole() == Enemy::TacticalRole::Warden);
+						const bool isMidBoss = (enemy->GetTacticalRole() == Enemy::TacticalRole::MidBoss);
 						if (scene_->player_)
 						{
 							TacticalAudio::Play3D(
 								CombatHit::kSeDuckQuack, enemyPos, scene_->player_->GetPosition(),
 								CombatHit::kEnemyQuackVol, CombatHit::kEnemyQuackMinDist, CombatHit::kEnemyQuackMaxDist,
 								CombatHit::kEnemyQuackCooldownMs, "enemy_quack");
+							scene_->player_->TriggerKillAdrenaline(isWarden || isMidBoss);
+							if (isMidBoss)
+							{
+								scene_->player_->AddLootValue(25000);
+							}
+							else if (isWarden)
+							{
+								scene_->player_->AddLootValue(50000);
+							}
+							const int streak = scene_->player_->GetKillStreakCount();
+							if (streak >= 2)
+							{
+								const int bonusRub = streak * 2000;
+								scene_->player_->AddLootValue(bonusRub);
+							}
 						}
 						RaidStats::GetInstance().enemiesKilled++;
-						const bool isWarden = (enemy->GetTacticalRole() == Enemy::TacticalRole::Warden);
-						scene_->TriggerHitStop(isWarden ? CombatHit::kWardenKillHitStop : CombatHit::kEnemyKillHitStop);
+						scene_->TriggerHitStop((isWarden || isMidBoss) ? CombatHit::kWardenKillHitStop : CombatHit::kEnemyKillHitStop);
+						const char* killLabel = isWarden ? "WARDEN DOWN"
+							: (isMidBoss ? "GATEKEEPER DOWN" : "HOSTILE DOWN");
+						const Vector4 killCol = isWarden ? CombatHit::kWardenBannerColor
+							: (isMidBoss ? Vector4{ 0.92f, 0.76f, 0.36f, 1.0f } : CombatHit::kHostileBannerColor);
 						scene_->AddFloatingText(
 							enemyPos + Vector3{ 0.0f, CombatHit::kKillBannerOffsetY * roleScale, 0.0f },
-							isWarden ? "WARDEN ELIMINATED" : "HOSTILE DOWN",
-							isWarden ? CombatHit::kWardenBannerColor : CombatHit::kHostileBannerColor,
-							true);
+							killLabel, killCol, true);
 
 						if (scene_->lootSystem_)
 						{
 							const char* corpseTag = "SCAV GUARD";
-							if (isWarden) corpseTag = "THE WARDEN";
+							if (isWarden || isMidBoss) corpseTag = "THE WARDEN";
 							else if (enemy->GetTacticalRole() == Enemy::TacticalRole::Rookie)    corpseTag = "SCAV ROOKIE";
 							else if (enemy->GetTacticalRole() == Enemy::TacticalRole::Overwatch) corpseTag = "MARKSMAN";
 							scene_->lootSystem_->SpawnCorpseLoot(enemyPos, corpseTag);
+							if (isMidBoss || isWarden)
+							{
+								scene_->lootSystem_->SpawnCorpseLoot(enemyPos + Vector3{ 0.85f, 0.0f, 0.45f }, "SCAV GUARD");
+							}
 						}
 					}
 					else if (isCritical)
@@ -1734,9 +1762,21 @@ void CollisionSystem::DetonateFuelBarrel(Obstacle* barrelObs, const Vector3& bla
 			for (int h = 0; h < 8 && !enemy->IsDead(); ++h) enemy->OnHit(bPos);
 			if (enemy->IsDead())
 			{
+				const bool isBoss = (enemy->GetTacticalRole() == Enemy::TacticalRole::Warden ||
+				                     enemy->GetTacticalRole() == Enemy::TacticalRole::MidBoss);
 				RaidStats::GetInstance().enemiesKilled++;
+				if (scene_->player_)
+				{
+					scene_->player_->TriggerHitConfirm(true, true);
+					scene_->player_->TriggerKillAdrenaline(isBoss);
+					const int streak = scene_->player_->GetKillStreakCount();
+					if (streak >= 2)
+					{
+						scene_->player_->AddLootValue(streak * 2000);
+					}
+				}
 				scene_->AddFloatingText(ePos + Vector3{ 0.0f, 1.55f, 0.0f }, "BARREL BLAST!", { 1.0f, 0.65f, 0.15f, 1.0f }, true);
-				if (scene_->lootSystem_) scene_->lootSystem_->SpawnCorpseLoot(ePos, "BLASTED SCAV");
+				if (scene_->lootSystem_) scene_->lootSystem_->SpawnCorpseLoot(ePos, isBoss ? "THE WARDEN" : "BLASTED SCAV");
 				if (scene_->particleManager && addMgr)
 				{
 					const Vector3 outDir = NormalizeOrFallback(ePos - bPos, { 0.0f, 0.0f, 1.0f });

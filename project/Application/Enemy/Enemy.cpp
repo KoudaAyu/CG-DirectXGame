@@ -37,9 +37,11 @@ bool Enemy::IsWalkableArenaPos(const Vector3& pos, float agentRadius)
     {
         return false;
     }
-    // 川（ステージ内の全木造トラス橋以外で Z: 27.3..32.7）への落下防止
+    // 川・森林の池・分岐支流への侵入を防止
     const bool onBridge = cfg.IsOnBridgeX(pos.x, kBridgeHalfWidth);
-    if (pos.z > kRiverMinZ && pos.z < kRiverMaxZ && !onBridge)
+    if ((cfg.IsInRiver(pos.x, pos.z, 2.7f) && !onBridge) ||
+        cfg.IsInPond(pos.x, pos.z, 0.4f) ||
+        cfg.IsInCreek(pos.x, pos.z, 0.35f, true))
     {
         return false;
     }
@@ -118,6 +120,123 @@ void Enemy::InitializeEnemyRifle()
     rifleObject_->SetAllowWireframeOverlay(false);
 }
 
+Vector4 Enemy::GetFeatherColor() const
+{
+    switch (role_)
+    {
+    case TacticalRole::Rookie:
+    case TacticalRole::Patrol:    return { 0.72f, 0.63f, 0.48f, 0.94f };
+    case TacticalRole::Garrison:  return { 0.45f, 0.52f, 0.37f, 0.94f };
+    case TacticalRole::Flanker:   return { 0.36f, 0.42f, 0.50f, 0.94f };
+    case TacticalRole::Overwatch: return { 0.48f, 0.54f, 0.39f, 0.94f };
+    case TacticalRole::MidBoss:   return { 0.66f, 0.52f, 0.28f, 0.95f };
+    case TacticalRole::Warden:    return { 0.56f, 0.18f, 0.18f, 0.96f };
+    default:                      return { 0.58f, 0.55f, 0.48f, 0.94f };
+    }
+}
+
+void Enemy::RebuildTacticalGearForRole()
+{
+    if (!object3dCom_ || !camera_) return;
+
+    if (gearTextureIndex_ == UINT32_MAX || gearTextureIndex_ == TextureManager::kInvalidTextureIndex)
+    {
+        gearTextureIndex_ = TextureManager::GetInstance()->Load("Resources/white.png");
+    }
+
+    Object3d::ModelData primaryData{};
+    Object3d::ModelData accentData{};
+
+    // player.obj 実測ヘッド中心: X=0, Y=1.415..1.646, Z=-0.069..+0.795 (cz=+0.363)
+    // 胴体チェスト: X=-0.50..+0.50, Y=0.46..0.92, Z=+0.45..+0.72 / 背中: Z=-0.76..-0.42
+    switch (role_)
+    {
+    case TacticalRole::Rookie:
+    case TacticalRole::Patrol:
+        // スカヴ野良アヒル：カーキ・パトロールキャップ＋ツバ
+        DuckPartRig::AppendBox(primaryData, { -0.43f, 1.50f, -0.04f }, {  0.43f, 1.71f,  0.76f }); // キャップ本体
+        DuckPartRig::AppendBox(primaryData, { -0.36f, 1.50f,  0.74f }, {  0.36f, 1.56f,  0.96f }); // フロントツバ
+        DuckPartRig::AppendBox(accentData,  { -0.44f, 1.48f, -0.05f }, {  0.44f, 1.54f,  0.77f }); // キャップバンド
+        headgearColor_   = { 0.42f, 0.36f, 0.25f, 1.0f };
+        gearAccentColor_ = { 0.26f, 0.23f, 0.18f, 1.0f };
+        break;
+
+    case TacticalRole::Garrison:
+        // 正規兵アヒル：オリーブACH戦闘ヘルメット＋チェストプレート
+        DuckPartRig::AppendBox(primaryData, { -0.48f, 1.44f, -0.10f }, {  0.48f, 1.73f,  0.80f }); // ヘルメット帽体
+        DuckPartRig::AppendBox(primaryData, { -0.40f, 1.72f,  0.00f }, {  0.40f, 1.80f,  0.70f }); // 頭頂ドーム
+        DuckPartRig::AppendBox(primaryData, { -0.51f, 1.32f, -0.06f }, { -0.43f, 1.49f,  0.46f }); // 左イヤーガード
+        DuckPartRig::AppendBox(primaryData, {  0.43f, 1.32f, -0.06f }, {  0.51f, 1.49f,  0.46f }); // 右イヤーガード
+        DuckPartRig::AppendBox(accentData,  { -0.40f, 0.54f,  0.48f }, {  0.40f, 0.92f,  0.70f }); // チェストプレート
+        headgearColor_   = { 0.29f, 0.35f, 0.23f, 1.0f };
+        gearAccentColor_ = { 0.40f, 0.37f, 0.27f, 1.0f };
+        break;
+
+    case TacticalRole::Flanker:
+        // 強襲遊撃アヒル：ファストヘルメット＋発光戦術ゴーグル＋軽量チェストリグ
+        DuckPartRig::AppendBox(primaryData, { -0.46f, 1.46f, -0.08f }, {  0.46f, 1.74f,  0.78f }); // ファストヘルメット
+        DuckPartRig::AppendBox(primaryData, { -0.36f, 0.56f,  0.48f }, {  0.36f, 0.88f,  0.68f }); // 軽量リグ
+        DuckPartRig::AppendBox(accentData,  { -0.40f, 1.29f,  0.76f }, {  0.40f, 1.43f,  0.90f }); // タクティカルゴーグル
+        DuckPartRig::AppendBox(accentData,  { -0.47f, 1.33f,  0.04f }, {  0.47f, 1.40f,  0.78f }); // ゴーグルストラップ
+        headgearColor_   = { 0.22f, 0.25f, 0.30f, 1.0f };
+        gearAccentColor_ = { 0.86f, 0.44f, 0.18f, 1.0f };
+        break;
+
+    case TacticalRole::Overwatch:
+        // 狙撃兵アヒル：広ツバ・ブーニーハット＋単眼スコープ
+        DuckPartRig::AppendBox(primaryData, { -0.64f, 1.50f, -0.22f }, {  0.64f, 1.57f,  0.94f }); // ブーニー広ツバ
+        DuckPartRig::AppendBox(primaryData, { -0.42f, 1.56f,  0.00f }, {  0.42f, 1.76f,  0.72f }); // ハットクラウン
+        DuckPartRig::AppendBox(accentData,  {  0.14f, 1.26f,  0.78f }, {  0.38f, 1.44f,  0.96f }); // 狙撃単眼レンズ
+        headgearColor_   = { 0.31f, 0.37f, 0.24f, 1.0f };
+        gearAccentColor_ = { 0.78f, 0.64f, 0.26f, 1.0f };
+        break;
+
+    case TacticalRole::MidBoss:
+        // 検問所長 (中ボス)：真紅の将校ベレー帽＋真鍮章＋重装肩パッド＆前面プレートキャリア
+        DuckPartRig::AppendBox(primaryData, { -0.44f, 1.52f, -0.06f }, {  0.54f, 1.72f,  0.80f }); // 傾きベレー帽本体
+        DuckPartRig::AppendBox(primaryData, { -0.34f, 1.70f,  0.04f }, {  0.48f, 1.79f,  0.72f }); // ベレー上部クラウン
+        DuckPartRig::AppendBox(primaryData, { -0.60f, 0.74f, -0.14f }, { -0.44f, 1.04f,  0.38f }); // 左肩アーマー
+        DuckPartRig::AppendBox(primaryData, {  0.44f, 0.74f, -0.14f }, {  0.60f, 1.04f,  0.38f }); // 右肩アーマー
+        DuckPartRig::AppendBox(accentData,  { -0.14f, 1.54f,  0.78f }, {  0.14f, 1.68f,  0.86f }); // 金の将校帽章
+        DuckPartRig::AppendBox(accentData,  { -0.44f, 0.50f,  0.48f }, {  0.44f, 0.96f,  0.74f }); // ブラス装甲ベスト前面
+        headgearColor_   = { 0.66f, 0.16f, 0.14f, 1.0f };
+        gearAccentColor_ = { 0.78f, 0.62f, 0.26f, 1.0f };
+        break;
+
+    case TacticalRole::Warden:
+        // 北部司令部 看守長 (BOSS)：アルティン重装甲ヘルメット＋防弾フェイスシールド＋発光赤スリット＋重装前面アーマー
+        DuckPartRig::AppendBox(primaryData, { -0.52f, 1.40f, -0.14f }, {  0.52f, 1.78f,  0.84f }); // 重装甲ヘルメット帽体
+        DuckPartRig::AppendBox(primaryData, { -0.44f, 1.76f, -0.04f }, {  0.44f, 1.86f,  0.74f }); // 頭頂アーマードーム
+        DuckPartRig::AppendBox(primaryData, { -0.48f, 1.18f,  0.74f }, {  0.48f, 1.62f,  0.94f }); // 防弾フェイスシールド
+        DuckPartRig::AppendBox(primaryData, { -0.50f, 0.48f,  0.48f }, {  0.50f, 0.98f,  0.78f }); // 重装チェストアーマー
+        DuckPartRig::AppendBox(primaryData, { -0.66f, 0.72f, -0.16f }, { -0.48f, 1.08f,  0.42f }); // 左重肩アーマー
+        DuckPartRig::AppendBox(primaryData, {  0.48f, 0.72f, -0.16f }, {  0.66f, 1.08f,  0.42f }); // 右重肩アーマー
+        DuckPartRig::AppendBox(accentData,  { -0.34f, 1.34f,  0.92f }, {  0.34f, 1.42f,  0.98f }); // 真紅バイザー発光スリット
+        DuckPartRig::AppendBox(accentData,  { -0.34f, 0.68f,  0.76f }, {  0.34f, 0.78f,  0.82f }); // 胸部レッドストライプ
+        headgearColor_   = { 0.18f, 0.19f, 0.21f, 1.0f };
+        gearAccentColor_ = { 0.92f, 0.20f, 0.16f, 1.0f };
+        break;
+    }
+
+    auto buildGearObj = [&](std::unique_ptr<Object3d>& dst, Object3d::ModelData& md, const Vector4& col)
+    {
+        if (md.vertices.empty()) { dst.reset(); return; }
+        md.material.textureFilePath = "Resources/white.png";
+        md.material.textureIndex = (gearTextureIndex_ != TextureManager::kInvalidTextureIndex) ? gearTextureIndex_ : 0;
+        md.boundingRadius = kPartBoundingRadius;
+        dst = std::make_unique<Object3d>();
+        dst->Initialize(object3dCom_, md);
+        dst->SetCamera(camera_);
+        dst->SetScale({ 1.0f, 1.0f, 1.0f });
+        dst->SetColor(col);
+        dst->SetEnableLighting(true);
+        dst->SetAllowWireframeOverlay(false);
+    };
+
+    buildGearObj(headgearObject_, primaryData, headgearColor_);
+    buildGearObj(gearAccentObject_, accentData, gearAccentColor_);
+}
+
 void Enemy::Initialize(Object3dCom* object3dCom, Camera* camera)
 {
     object3dCom_ = object3dCom;
@@ -145,6 +264,7 @@ void Enemy::Initialize(Object3dCom* object3dCom, Camera* camera)
     initEnemyPart(rightWingObject_, split.rightWing);
 
     InitializeEnemyRifle();
+    RebuildTacticalGearForRole();
 
     position_ = { 0.0f, 0.0f, kInitialSpawnZ };
     prevFramePos_ = position_;
@@ -231,6 +351,25 @@ void Enemy::SetTacticalRole(TacticalRole role)
     maxMagAmmo_           = spec.maxMagAmmo;
     baseBodyTint_         = spec.baseBodyTint;
 
+    // 兵科ごとの専用アヒルテクスチャ（スカヴ／正規兵／強襲遊撃／狙撃兵／検問所長／看守長）を適用
+    const char* roleTexPath = "Resources/duck_enemy_trooper.png";
+    switch (role_)
+    {
+    case TacticalRole::Rookie:
+    case TacticalRole::Patrol:    roleTexPath = "Resources/duck_enemy_scav.png";    break;
+    case TacticalRole::Garrison:  roleTexPath = "Resources/duck_enemy_trooper.png"; break;
+    case TacticalRole::Flanker:   roleTexPath = "Resources/duck_enemy_flanker.png"; break;
+    case TacticalRole::Overwatch: roleTexPath = "Resources/duck_enemy_sniper.png";  break;
+    case TacticalRole::MidBoss:   roleTexPath = "Resources/duck_enemy_midboss.png"; break;
+    case TacticalRole::Warden:    roleTexPath = "Resources/duck_enemy_warden.png";  break;
+    }
+    const uint32_t loadedTex = TextureManager::GetInstance()->Load(roleTexPath);
+    if (loadedTex != TextureManager::kInvalidTextureIndex)
+    {
+        defaultTextureIndex_ = loadedTex;
+    }
+    RebuildTacticalGearForRole();
+
     hp_ = maxHp_;
     displayedHpRatio_ = 1.0f;
     ammoInMag_ = maxMagAmmo_;
@@ -245,7 +384,8 @@ void Enemy::SyncCameraTransforms()
 {
     Object3d* allParts[] = {
         object3d_.get(), leftFootObject_.get(), rightFootObject_.get(),
-        leftWingObject_.get(), rightWingObject_.get(), rifleObject_.get()
+        leftWingObject_.get(), rightWingObject_.get(), rifleObject_.get(),
+        headgearObject_.get(), gearAccentObject_.get()
     };
     for (Object3d* part : allParts)
     {
@@ -346,7 +486,10 @@ bool Enemy::UpdateTacticalWeaponState(float deltaTime, const Vector3* targetPosi
 
     if (shotCooldownTimer_ > 0.0f)
     {
-        shotCooldownTimer_ = (std::max)(0.0f, shotCooldownTimer_ - deltaTime);
+        // 制圧射撃命令中は射撃サイクルを高速化してプレイヤーを釘付けにする
+        const float cdRate = (squadOrder_ == SquadOrder::Suppress) ? 1.32f
+            : ((squadBrokenTimer_ > 0.0f) ? 0.65f : 1.0f);
+        shotCooldownTimer_ = (std::max)(0.0f, shotCooldownTimer_ - deltaTime * cdRate);
     }
     if (rifleRecoil_ > 0.0f)
     {
@@ -380,7 +523,10 @@ bool Enemy::UpdateTacticalWeaponState(float deltaTime, const Vector3* targetPosi
             return false;
         }
 
-        aimTelegraphTimer_ += deltaTime;
+        // 統率崩壊中（分隊長撃破直後）は照準が定まらずロックオンが遅くなる
+        const float aimSpeed = (squadBrokenTimer_ > 0.0f) ? 0.58f
+            : ((squadOrder_ == SquadOrder::Suppress) ? 1.18f : 1.0f);
+        aimTelegraphTimer_ += deltaTime * aimSpeed;
         if (aimTelegraphTimer_ >= aimTelegraphDuration_)
         {
             aimTelegraphTimer_ = 0.0f;
@@ -471,6 +617,8 @@ void Enemy::UpdateVisualAndWeaponPose(float deltaTime)
         object3d_->SetRotate(visualRot);
         object3d_->SetScale(visualScale);
         object3d_->Update();
+        if (headgearObject_)   { headgearObject_->SetTranslate(visualPos);   headgearObject_->SetRotate(visualRot);   headgearObject_->SetScale(visualScale);   headgearObject_->Update(); }
+        if (gearAccentObject_) { gearAccentObject_->SetTranslate(visualPos); gearAccentObject_->SetRotate(visualRot); gearAccentObject_->SetScale(visualScale); gearAccentObject_->Update(); }
 
         DuckPartRig::AttachLimbToBody(leftFootObject_.get(),  DuckPartRig::kLeftFootPivot,  { 0.0f, kDeathFootOffsetY, 0.0f }, { kDeathLeftFootPitch * ease, -kDeathFootYaw,  kDeathFootRoll }, visualPos, visualScale, deadRotMat);
         DuckPartRig::AttachLimbToBody(rightFootObject_.get(), DuckPartRig::kRightFootPivot, { 0.0f, kDeathFootOffsetY, 0.0f }, { kDeathRightFootPitch * ease, kDeathFootYaw, -kDeathFootRoll }, visualPos, visualScale, deadRotMat);
@@ -518,6 +666,22 @@ void Enemy::UpdateVisualAndWeaponPose(float deltaTime)
     object3d_->SetRotate(visualRot);
     object3d_->SetScale(visualScale);
     object3d_->Update();
+    if (headgearObject_)
+    {
+        headgearObject_->SetTranslate(visualPos);
+        headgearObject_->SetRotate(visualRot);
+        headgearObject_->SetScale(visualScale);
+        headgearObject_->SetColor((hitFlashTimer_ > 0.0f) ? kHitFlashColor : headgearColor_);
+        headgearObject_->Update();
+    }
+    if (gearAccentObject_)
+    {
+        gearAccentObject_->SetTranslate(visualPos);
+        gearAccentObject_->SetRotate(visualRot);
+        gearAccentObject_->SetScale(visualScale);
+        gearAccentObject_->SetColor((hitFlashTimer_ > 0.0f) ? kHitFlashColor : gearAccentColor_);
+        gearAccentObject_->Update();
+    }
 
     // 左右の水かき足（巡回・追跡中に交互に踏み出す）
     DuckPartRig::SolveGroundedFoot(
@@ -608,6 +772,15 @@ bool Enemy::UpdateCommonPreAI(float deltaTime)
     }
 
     if (evadeCooldown_ > 0.0f) evadeCooldown_ = (std::max)(0.0f, evadeCooldown_ - deltaTime);
+    if (radioLinkTimer_ > 0.0f) radioLinkTimer_ = (std::max)(0.0f, radioLinkTimer_ - deltaTime);
+    if (squadBrokenTimer_ > 0.0f)
+    {
+        squadBrokenTimer_ = (std::max)(0.0f, squadBrokenTimer_ - deltaTime);
+        if (squadBrokenTimer_ <= 0.0f && squadOrder_ == SquadOrder::Broken)
+        {
+            squadOrder_ = SquadOrder::None;
+        }
+    }
     if (evadeTimer_ > 0.0f)
     {
         evadeTimer_ = (std::max)(0.0f, evadeTimer_ - deltaTime);
@@ -722,13 +895,6 @@ void Enemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition, cons
     if (state_ == AIState::Patrol)
     {
         scanTime_ += deltaTime;
-        const float scanArc = (role_ == TacticalRole::Overwatch) ? kOverwatchScanArc : kDefaultScanArc;
-        const float targetYaw = NormalizeAngle(baseYaw_ + std::sin(scanTime_ * kPatrolScanFreq + scanPhase_) * scanArc);
-        float diff = NormalizeAngle(targetYaw - currentYaw_);
-        const float maxRot = kPatrolMaxTurnRate * deltaTime;
-        if (std::abs(diff) > maxRot) diff = (diff > 0.0f) ? maxRot : -maxRot;
-        currentYaw_ = NormalizeAngle(currentYaw_ + diff);
-
         const Vector3 rightPost = { std::cos(baseYaw_), 0.0f, -std::sin(baseYaw_) };
         const float idleShift = std::sin(scanTime_ * kIdleShiftFreq + scanPhase_) *
                                 ((role_ == TacticalRole::Overwatch) ? kOverwatchIdleShift : kDefaultIdleShift);
@@ -736,6 +902,21 @@ void Enemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition, cons
 
         const Vector3 toHome = { desiredPost.x - position_.x, 0.0f, desiredPost.z - position_.z };
         const float homeDist = std::sqrt(toHome.x * toHome.x + toHome.z * toHome.z);
+        if (homeDist > 0.85f)
+        {
+            // 持ち場へ戻る途中は後ろ歩きせず、進行方向（持ち場側）を向いて前向きに戻る
+            FaceTarget(desiredPost, deltaTime);
+        }
+        else
+        {
+            const float scanArc = (role_ == TacticalRole::Overwatch) ? kOverwatchScanArc : kDefaultScanArc;
+            const float targetYaw = NormalizeAngle(baseYaw_ + std::sin(scanTime_ * kPatrolScanFreq + scanPhase_) * scanArc);
+            float diff = NormalizeAngle(targetYaw - currentYaw_);
+            const float maxRot = kPatrolMaxTurnRate * deltaTime;
+            if (std::abs(diff) > maxRot) diff = (diff > 0.0f) ? maxRot : -maxRot;
+            currentYaw_ = NormalizeAngle(currentYaw_ + diff);
+        }
+
         if (homeDist > kHomeReturnDeadzone)
         {
             const float spd = (std::min)(kHomeReturnMaxSpeed, homeDist * kHomeReturnGain);
@@ -778,7 +959,39 @@ void Enemy::Update(WindowAPI* /*windowAPI*/, const Vector3* targetPosition, cons
                 const Vector3 right = { toP.z / len, 0.0f, -toP.x / len };
                 const bool shouldDuckToAnchor = (reloadTimer_ > 0.0f || shotCooldownTimer_ > kDuckToAnchorShotCd);
 
-                if (shouldDuckToAnchor)
+                if (squadBrokenTimer_ > 0.0f)
+                {
+                    // 分隊長撃破による統率崩壊：後退しながら立て直しを図る
+                    const Vector3 retreatDir = { -toP.x / len + right.x * (strafeSign_ * 0.45f), 0.0f, -toP.z / len + right.z * (strafeSign_ * 0.45f) };
+                    const float rLen = std::sqrt(retreatDir.x * retreatDir.x + retreatDir.z * retreatDir.z);
+                    if (rLen > 0.01f)
+                    {
+                        const Vector3 cand = {
+                            position_.x + (retreatDir.x / rLen) * 2.4f * deltaTime,
+                            0.0f,
+                            position_.z + (retreatDir.z / rLen) * 2.4f * deltaTime
+                        };
+                        if (IsWalkableArenaPos(cand)) position_ = cand;
+                    }
+                }
+                else if ((squadOrder_ == SquadOrder::Advance || squadOrder_ == SquadOrder::FlankLeft || squadOrder_ == SquadOrder::FlankRight) &&
+                         role_ != TacticalRole::Overwatch && !shouldDuckToAnchor)
+                {
+                    // 定点歩哨でも分隊命令（突撃・左右挟撃）時は持ち場を離れて部隊機動に参加！
+                    const Vector3 toGoal = { squadOrderTarget_.x - position_.x, 0.0f, squadOrderTarget_.z - position_.z };
+                    const float gDist = std::sqrt(toGoal.x * toGoal.x + toGoal.z * toGoal.z);
+                    if (gDist > 1.8f)
+                    {
+                        const float spd = (squadOrder_ == SquadOrder::Advance) ? 2.85f : 2.25f;
+                        const Vector3 cand = {
+                            position_.x + (toGoal.x / gDist) * spd * deltaTime,
+                            0.0f,
+                            position_.z + (toGoal.z / gDist) * spd * deltaTime
+                        };
+                        if (IsWalkableArenaPos(cand)) position_ = cand;
+                    }
+                }
+                else if (shouldDuckToAnchor)
                 {
                     const Vector3 toAnchor = { spawnPosition_.x - position_.x, 0.0f, spawnPosition_.z - position_.z };
                     const float aDist = std::sqrt(toAnchor.x * toAnchor.x + toAnchor.z * toAnchor.z);
@@ -1018,6 +1231,27 @@ void Enemy::Draw(const RenderContext& ctx)
         object3dCom_->Draw(limbs[i], enemyCtx, limbs[i]->GetModelData(), true);
     }
 
+    if (headgearObject_ && !headgearObject_->GetModelData().vertices.empty())
+    {
+        RenderContext gCtx = ctx;
+        if (gearTextureIndex_ != TextureManager::kInvalidTextureIndex)
+        {
+            gCtx.textureHandle = TextureManager::GetInstance()->GetSrvHandleGPU(gearTextureIndex_);
+        }
+        if (ctx.camera) { headgearObject_->SetCamera(ctx.camera); headgearObject_->Update(); }
+        object3dCom_->Draw(headgearObject_.get(), gCtx, headgearObject_->GetModelData(), true);
+    }
+    if (gearAccentObject_ && !gearAccentObject_->GetModelData().vertices.empty())
+    {
+        RenderContext gCtx = ctx;
+        if (gearTextureIndex_ != TextureManager::kInvalidTextureIndex)
+        {
+            gCtx.textureHandle = TextureManager::GetInstance()->GetSrvHandleGPU(gearTextureIndex_);
+        }
+        if (ctx.camera) { gearAccentObject_->SetCamera(ctx.camera); gearAccentObject_->Update(); }
+        object3dCom_->Draw(gearAccentObject_.get(), gCtx, gearAccentObject_->GetModelData(), true);
+    }
+
     if (rifleObject_)
     {
         rifleObject_->Draw(ctx);
@@ -1065,6 +1299,18 @@ void Enemy::OnHit(const Vector3& attackerPos)
     hitFlashTimer_ = hitFlashDuration_;
     object3d_->SetColor(kHitFlashColor);
 
+    // 中ボス / 北部司令部BOSS の HP50% 以下「Phase 2 本気モード（Enrage）」発動！
+    if ((role_ == TacticalRole::MidBoss || role_ == TacticalRole::Warden) &&
+        !isEnraged_ && hp_ > 0 && hp_ * 2 <= maxHp_)
+    {
+        isEnraged_ = true;
+        enrageJustTriggered_ = true;
+        shotCooldown_ *= 0.72f;
+        ammoInMag_ = maxMagAmmo_;
+        reloadTimer_ = 0.0f;
+        baseBodyTint_ = { 1.38f, 0.36f, 0.24f, 1.0f };
+    }
+
     aimTelegraphTimer_ = (std::max)(0.0f, aimTelegraphTimer_ - ((role_ == TacticalRole::Warden) ? kWardenAimSuppress : kDefaultAimSuppress));
 
     if (evadeCooldown_ <= 0.0f)
@@ -1102,6 +1348,8 @@ void Enemy::Finalize()
     rightFootObject_.reset();
     leftWingObject_.reset();
     rightWingObject_.reset();
+    headgearObject_.reset();
+    gearAccentObject_.reset();
     rifleObject_.reset();
     object3d_.reset();
 }

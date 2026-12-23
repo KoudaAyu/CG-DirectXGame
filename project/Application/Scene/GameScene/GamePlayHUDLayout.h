@@ -93,7 +93,7 @@ namespace HudPalette
     inline constexpr float kMaxAlphaFloat = 255.0f;
 
     // シーン入場フェード暗幕ベース色
-    inline constexpr int kEntranceFadeR = 8, kEntranceFadeG = 14, kEntranceFadeB = 20;
+    inline constexpr int kEntranceFadeR = 12, kEntranceFadeG = 13, kEntranceFadeB = 11;
 
     // 共通シャドウ・テキスト色
     inline constexpr uint32_t kPanelShadow128 = UI_COL32(0, 0, 0, 128), kPanelShadow125 = UI_COL32(0, 0, 0, 125);
@@ -101,21 +101,21 @@ namespace HudPalette
     inline constexpr uint32_t kPanelShadow140 = UI_COL32(0, 0, 0, 140), kPanelShadow145 = UI_COL32(0, 0, 0, 145);
     inline constexpr uint32_t kPanelShadow175 = UI_COL32(0, 0, 0, 175), kSlotShadow115 = UI_COL32(0, 0, 0, 115);
 
-    // ガンメタル装甲プレート共通背景・枠線色
-    inline constexpr uint32_t kGunmetalBg234 = UI_COL32(9, 14, 21, 234), kGunmetalBg232 = UI_COL32(9, 14, 21, 232);
-    inline constexpr uint32_t kGunmetalBg236 = UI_COL32(9, 14, 21, 236), kGunmetalBg238 = UI_COL32(9, 14, 21, 238);
-    inline constexpr uint32_t kGunmetalBorder180 = UI_COL32(82, 108, 130, 180), kGunmetalBorder175 = UI_COL32(78, 104, 126, 175);
-    inline constexpr uint32_t kTaskBorder175 = UI_COL32(82, 108, 130, 175);
+    // マットオリーブ・チャコール装甲プレート共通背景・枠線色
+    inline constexpr uint32_t kGunmetalBg234 = UI_COL32(20, 21, 18, 234), kGunmetalBg232 = UI_COL32(20, 21, 18, 232);
+    inline constexpr uint32_t kGunmetalBg236 = UI_COL32(20, 21, 18, 236), kGunmetalBg238 = UI_COL32(20, 21, 18, 238);
+    inline constexpr uint32_t kGunmetalBorder180 = UI_COL32(104, 104, 92, 185), kGunmetalBorder175 = UI_COL32(98, 98, 86, 175);
+    inline constexpr uint32_t kTaskBorder175 = UI_COL32(104, 104, 92, 180);
 
-    // 共通アクセントカラー
-    inline constexpr uint32_t kCyanAccent = UI_COL32(72, 232, 255, 255), kEmeraldAccent = UI_COL32(52, 248, 146, 255);
-    inline constexpr uint32_t kEmeraldReady = UI_COL32(52, 246, 146, 248), kGoldAccent = UI_COL32(255, 198, 58, 245);
-    inline constexpr uint32_t kDangerRed = UI_COL32(255, 68, 62, 250), kTextPureWhite = UI_COL32(255, 255, 255, 255);
-    inline constexpr uint32_t kTextIceWhite = UI_COL32(246, 250, 255, 255), kTextBrightWhite = UI_COL32(248, 252, 255, 255);
+    // 共通アクセントカラー（暖色フィールドブラス／落ち着いたオリーブグリーン／ラスティクリムゾン）
+    inline constexpr uint32_t kCyanAccent = UI_COL32(214, 194, 142, 255), kEmeraldAccent = UI_COL32(132, 192, 108, 255);
+    inline constexpr uint32_t kEmeraldReady = UI_COL32(128, 188, 104, 248), kGoldAccent = UI_COL32(228, 188, 90, 248);
+    inline constexpr uint32_t kDangerRed = UI_COL32(214, 72, 62, 250), kTextPureWhite = UI_COL32(246, 242, 232, 255);
+    inline constexpr uint32_t kTextIceWhite = UI_COL32(238, 234, 222, 255), kTextBrightWhite = UI_COL32(242, 238, 226, 255);
 
     // チェックマークバッジ色
-    inline constexpr uint32_t kCheckDoneFill = UI_COL32(28, 168, 98, 240), kCheckDoneBorder = UI_COL32(120, 255, 185, 245);
-    inline constexpr uint32_t kCheckStroke = UI_COL32(245, 255, 250, 255), kCheckPendingFill = UI_COL32(18, 26, 34, 230);
+    inline constexpr uint32_t kCheckDoneFill = UI_COL32(74, 118, 66, 240), kCheckDoneBorder = UI_COL32(148, 198, 126, 245);
+    inline constexpr uint32_t kCheckStroke = UI_COL32(242, 238, 224, 255), kCheckPendingFill = UI_COL32(28, 30, 26, 230);
 }
 
 // --- HUDアニメーション・演出タイミング定数 (HudTiming) ---
@@ -247,16 +247,16 @@ namespace HudLayout
         inline constexpr float kPipStartX = 52.0f, kPipSpacing = 14.0f, kPipDoneRadius = 4.6f;
         inline constexpr float kPipOpenOuterRad = 4.4f, kPipOpenInnerRad = 1.9f;
 
-        inline constexpr uint32_t kUrgentBlinkHi = UI_COL32(255, 58, 52, 255), kUrgentBlinkLo = UI_COL32(165, 28, 28, 235);
-        inline constexpr uint32_t kWarnAccent = UI_COL32(255, 152, 36, 248), kDividerCol = UI_COL32(96, 122, 142, 135);
-        inline constexpr uint32_t kTimeLabelCol = UI_COL32(255, 212, 92, 255), kTimeUrgentCol = UI_COL32(255, 92, 84, 255);
-        inline constexpr uint32_t kTimeWarnCol = UI_COL32(255, 210, 86, 255), kTargetLabelCol = UI_COL32(224, 238, 250, 255);
-        inline constexpr uint32_t kPipDoneFill = UI_COL32(52, 248, 146, 252), kPipDoneOutline = UI_COL32(205, 255, 228, 230);
-        inline constexpr uint32_t kPipOpenFill = UI_COL32(36, 20, 24, 230), kPipOpenOutline = UI_COL32(255, 112, 92, 245);
-        inline constexpr uint32_t kPipOpenCore = UI_COL32(255, 102, 82, 235), kTargetReadyCol = UI_COL32(98, 255, 172, 255);
-        inline constexpr uint32_t kTargetActiveCol = UI_COL32(255, 216, 96, 255), kLzOpenLabelCol = UI_COL32(86, 255, 170, 255);
-        inline constexpr uint32_t kLzLockLabelCol = UI_COL32(255, 136, 114, 255), kLzOpenDistCol = UI_COL32(126, 255, 188, 255);
-        inline constexpr uint32_t kLzLockDistCol = UI_COL32(218, 232, 244, 248);
+        inline constexpr uint32_t kUrgentBlinkHi = UI_COL32(218, 68, 58, 255), kUrgentBlinkLo = UI_COL32(142, 36, 32, 235);
+        inline constexpr uint32_t kWarnAccent = UI_COL32(218, 148, 64, 248), kDividerCol = UI_COL32(106, 104, 92, 135);
+        inline constexpr uint32_t kTimeLabelCol = UI_COL32(228, 190, 96, 255), kTimeUrgentCol = UI_COL32(226, 94, 82, 255);
+        inline constexpr uint32_t kTimeWarnCol = UI_COL32(228, 190, 96, 255), kTargetLabelCol = UI_COL32(222, 218, 204, 255);
+        inline constexpr uint32_t kPipDoneFill = UI_COL32(132, 190, 108, 252), kPipDoneOutline = UI_COL32(212, 224, 198, 230);
+        inline constexpr uint32_t kPipOpenFill = UI_COL32(36, 24, 22, 230), kPipOpenOutline = UI_COL32(214, 106, 86, 245);
+        inline constexpr uint32_t kPipOpenCore = UI_COL32(214, 98, 78, 235), kTargetReadyCol = UI_COL32(146, 204, 122, 255);
+        inline constexpr uint32_t kTargetActiveCol = UI_COL32(232, 196, 98, 255), kLzOpenLabelCol = UI_COL32(146, 204, 122, 255);
+        inline constexpr uint32_t kLzLockLabelCol = UI_COL32(216, 128, 104, 255), kLzOpenDistCol = UI_COL32(168, 214, 144, 255);
+        inline constexpr uint32_t kLzLockDistCol = UI_COL32(218, 214, 200, 248);
     }
 
     // --- 画面左下：バイタル・スタミナ・遮蔽ステルス ＆ クイックスロット HUD ---
@@ -272,8 +272,8 @@ namespace HudLayout
         inline constexpr float kStealthFont = 13.0f, kStealthPadW = 26.0f, kStealthHeight = 21.0f;
         inline constexpr float kStealthOffsetX = 4.0f, kStealthGapY = 5.0f, kStealthSlant = 4.5f;
         inline constexpr float kStealthBorderThick = 1.2f, kStealthPipX = 10.0f, kStealthPipRad = 3.6f, kStealthTextX = 18.0f;
-        inline constexpr uint32_t kStealthBg = UI_COL32(10, 38, 28, 238), kStealthBorder = UI_COL32(62, 250, 156, 245);
-        inline constexpr uint32_t kStealthPipCol = UI_COL32(82, 255, 172, 255), kStealthTextCol = UI_COL32(150, 255, 202, 255);
+        inline constexpr uint32_t kStealthBg = UI_COL32(24, 34, 22, 238), kStealthBorder = UI_COL32(134, 186, 108, 245);
+        inline constexpr uint32_t kStealthPipCol = UI_COL32(154, 206, 126, 255), kStealthTextCol = UI_COL32(214, 228, 198, 255);
 
         // HP・スタミナゲージ
         inline constexpr float kCritHpRatio = 0.35f, kWarnHpRatio = 0.65f, kMinFillRatio = 0.005f;
@@ -286,36 +286,36 @@ namespace HudLayout
         inline constexpr float kStamLabelFont = 13.0f, kStamLabelY = 49.0f, kStamBarY = 60.5f, kStamBarH = 7.0f;
         inline constexpr float kStamBarSlant = 2.6f, kDodgeStamRatio = 0.30f, kDodgeTickPadY = 1.5f, kDodgeTickThick = 1.3f;
 
-        inline constexpr uint32_t kHpLabelCol = UI_COL32(228, 240, 250, 255), kHpNumCritCol = UI_COL32(255, 96, 88, 255);
-        inline constexpr uint32_t kHpNumWarnCol = UI_COL32(255, 216, 96, 255);
-        inline constexpr uint32_t kHpNumFineCol = UI_COL32(244, 250, 255, 255), kHpBarBg = UI_COL32(24, 32, 40, 235);
-        inline constexpr uint32_t kHpBarBorder = UI_COL32(82, 104, 124, 140), kHpBarLagCol = UI_COL32(255, 238, 225, 225);
-        inline constexpr uint32_t kHpBarFineCol = UI_COL32(52, 240, 146, 245), kHpBarWarnCol = UI_COL32(252, 188, 48, 248);
-        inline constexpr uint32_t kHpBarCritCol = UI_COL32(248, 62, 58, 250), kStamLabelCol = UI_COL32(174, 228, 250, 250);
-        inline constexpr uint32_t kStamBarBg = UI_COL32(22, 30, 38, 235), kStamLowCol = UI_COL32(255, 142, 42, 245);
-        inline constexpr uint32_t kStamNormalCol = UI_COL32(72, 220, 255, 242), kDodgeTickCol = UI_COL32(240, 248, 255, 195);
+        inline constexpr uint32_t kHpLabelCol = UI_COL32(224, 220, 206, 255), kHpNumCritCol = UI_COL32(226, 94, 82, 255);
+        inline constexpr uint32_t kHpNumWarnCol = UI_COL32(232, 192, 92, 255);
+        inline constexpr uint32_t kHpNumFineCol = UI_COL32(240, 236, 224, 255), kHpBarBg = UI_COL32(30, 32, 28, 235);
+        inline constexpr uint32_t kHpBarBorder = UI_COL32(102, 102, 90, 150), kHpBarLagCol = UI_COL32(236, 224, 204, 225);
+        inline constexpr uint32_t kHpBarFineCol = UI_COL32(124, 184, 102, 245), kHpBarWarnCol = UI_COL32(222, 168, 66, 248);
+        inline constexpr uint32_t kHpBarCritCol = UI_COL32(210, 68, 58, 250), kStamLabelCol = UI_COL32(188, 190, 174, 250);
+        inline constexpr uint32_t kStamBarBg = UI_COL32(28, 30, 26, 235), kStamLowCol = UI_COL32(214, 128, 62, 245);
+        inline constexpr uint32_t kStamNormalCol = UI_COL32(198, 184, 122, 242), kDodgeTickCol = UI_COL32(236, 232, 218, 195);
 
         // クイックスロット [Q] / [C]
         inline constexpr float kSlotWidth = 56.0f, kSlotHeight = 60.0f, kSlotGap = 6.0f, kSlotPanelGap = 8.0f;
-        inline constexpr float kSlotShadowOffX = 1.5f, kSlotShadowOffY = 2.0f, kSlotRounding = 4.0f;
+        inline constexpr float kSlotShadowOffX = 1.5f, kSlotShadowOffY = 2.0f, kSlotRounding = 3.0f;
         inline constexpr float kSlotActiveThick = 1.6f, kSlotIdleThick = 1.1f;
 
-        inline constexpr float kKeycapMin = 3.0f, kKeycapMaxX = 20.0f, kKeycapMaxY = 18.0f, kKeycapRounding = 2.5f;
+        inline constexpr float kKeycapMin = 3.0f, kKeycapMaxX = 20.0f, kKeycapMaxY = 18.0f, kKeycapRounding = 2.0f;
         inline constexpr float kKeycapBorderThick = 1.0f, kKeycapFont = 12.0f, kKeycapCenterX = 11.5f, kKeycapCenterY = 10.5f;
-        inline constexpr uint32_t kKeycapBg = UI_COL32(22, 34, 44, 245), kKeycapTextCol = UI_COL32(246, 252, 255, 255);
+        inline constexpr uint32_t kKeycapBg = UI_COL32(34, 36, 30, 245), kKeycapTextCol = UI_COL32(240, 236, 224, 255);
 
         // [Q] 救急キットスロット詳細
         inline constexpr float kUrgeHealHpRatio = 0.68f, kUrgeAlphaBase = 140.0f, kUrgeAlphaPulse = 105.0f;
-        inline constexpr float kHealMinProg = 0.01f, kHealFillInset = 1.0f, kHealFillRounding = 3.0f;
-        inline constexpr float kMedIconSize = 31.0f, kMedIconTopY = 13.5f, kMedIconRounding = 3.0f;
+        inline constexpr float kHealMinProg = 0.01f, kHealFillInset = 1.0f, kHealFillRounding = 2.0f;
+        inline constexpr float kMedIconSize = 31.0f, kMedIconTopY = 13.5f, kMedIconRounding = 2.0f;
         inline constexpr float kMedSubRightPad = 4.0f, kMedSubBotPad = 9.0f, kMedPctHeight = 15.0f, kMedCountHeight = 15.5f;
 
-        inline constexpr uint32_t kMedActiveBg = UI_COL32(14, 42, 30, 238), kMedActiveBorder = UI_COL32(58, 250, 152, 248);
-        inline constexpr int kMedUrgeR = 58, kMedUrgeG = 248, kMedUrgeB = 152;
-        inline constexpr uint32_t kMedReadyBorder = UI_COL32(78, 114, 126, 185), kMedEmptyBorder = UI_COL32(56, 68, 78, 135);
-        inline constexpr uint32_t kMedHealFill = UI_COL32(42, 210, 122, 125), kMedIconActive = UI_COL32(255, 255, 255, 250);
-        inline constexpr uint32_t kMedIconEmpty = UI_COL32(115, 125, 135, 130), kMedPctTextCol = UI_COL32(138, 255, 194, 255);
-        inline constexpr uint32_t kMedHasCountCol = UI_COL32(106, 252, 174, 255), kMedZeroCountCol = UI_COL32(158, 172, 186, 205);
+        inline constexpr uint32_t kMedActiveBg = UI_COL32(30, 42, 26, 238), kMedActiveBorder = UI_COL32(138, 194, 112, 248);
+        inline constexpr int kMedUrgeR = 138, kMedUrgeG = 194, kMedUrgeB = 112;
+        inline constexpr uint32_t kMedReadyBorder = UI_COL32(106, 108, 94, 190), kMedEmptyBorder = UI_COL32(68, 70, 62, 140);
+        inline constexpr uint32_t kMedHealFill = UI_COL32(94, 152, 82, 130), kMedIconActive = UI_COL32(246, 242, 232, 250);
+        inline constexpr uint32_t kMedIconEmpty = UI_COL32(118, 118, 108, 135), kMedPctTextCol = UI_COL32(182, 218, 158, 255);
+        inline constexpr uint32_t kMedHasCountCol = UI_COL32(174, 212, 146, 255), kMedZeroCountCol = UI_COL32(158, 158, 146, 205);
 
         // [C] ホルスター速歩スロット詳細
         inline constexpr float kHolsterIconCy = 29.5f, kSlingX0 = -12.0f, kSlingY0 = 6.0f, kSlingX1 = 7.0f;
@@ -326,10 +326,10 @@ namespace HudLayout
         inline constexpr float kChevronBotY = 4.5f, kChevronSpanX = 4.0f, kChevronThick = 1.8f;
         inline constexpr float kHolsterSubFont = 13.0f, kHolsterSubBotPad = 9.0f;
 
-        inline constexpr uint32_t kHolsterActiveBg = UI_COL32(12, 42, 58, 238), kHolsterActiveBd = UI_COL32(72, 232, 255, 248);
-        inline constexpr uint32_t kHolsterIdleBd = UI_COL32(76, 98, 118, 175), kHolsterIconHi = UI_COL32(115, 242, 255, 255);
-        inline constexpr uint32_t kHolsterIconIdle = UI_COL32(174, 196, 214, 220), kHolsterTextHi = UI_COL32(118, 248, 255, 255);
-        inline constexpr uint32_t kHolsterTextIdle = UI_COL32(186, 206, 224, 235);
+        inline constexpr uint32_t kHolsterActiveBg = UI_COL32(44, 40, 24, 238), kHolsterActiveBd = UI_COL32(228, 188, 92, 248);
+        inline constexpr uint32_t kHolsterIdleBd = UI_COL32(102, 102, 90, 175), kHolsterIconHi = UI_COL32(238, 206, 118, 255);
+        inline constexpr uint32_t kHolsterIconIdle = UI_COL32(188, 186, 172, 220), kHolsterTextHi = UI_COL32(238, 206, 118, 255);
+        inline constexpr uint32_t kHolsterTextIdle = UI_COL32(194, 192, 178, 235);
 
         // 足元ラジアル進捗リング ＆ 頭上リロード／弾切れコールアウト
         inline constexpr float kFeetOffsetY = 0.10f, kFeetRingRadius = 24.0f;
@@ -337,9 +337,9 @@ namespace HudLayout
         inline constexpr float kFeetBgThick = 4.4f, kFeetMinProg = 0.01f;
         inline constexpr int kFeetArcSegs = 28;
         inline constexpr float kFeetArcThick = 3.2f;
-        inline constexpr uint32_t kFeetBgCol = UI_COL32(8, 14, 20, 185), kFeetHealCol = UI_COL32(58, 250, 152, 235);
-        inline constexpr uint32_t kFeetRelEjectCol = UI_COL32(255, 192, 62, 240), kFeetRelInsCol = UI_COL32(82, 232, 255, 240);
-        inline constexpr uint32_t kFeetRelBoltCol = UI_COL32(72, 252, 158, 248);
+        inline constexpr uint32_t kFeetBgCol = UI_COL32(16, 18, 14, 185), kFeetHealCol = UI_COL32(134, 192, 108, 235);
+        inline constexpr uint32_t kFeetRelEjectCol = UI_COL32(224, 172, 74, 240), kFeetRelInsCol = UI_COL32(214, 206, 176, 240);
+        inline constexpr uint32_t kFeetRelBoltCol = UI_COL32(138, 196, 114, 248);
 
         inline constexpr float kHeadPromptLiftY = 1.56f, kHeadReticleFadeStart = 54.0f, kHeadReticleFadeSpan = 42.0f;
         inline constexpr float kHeadBobAmpPx = 2.2f, kHeadBobSpeed = 5.4f, kHeadAlertShakePx = 4.2f;
@@ -371,32 +371,32 @@ namespace HudLayout
         inline constexpr float kSubFont = 18.0f, kClearSubPadW = 36.0f, kSubPadH = 14.0f, kClearSubBotGap = 14.0f;
         inline constexpr float kSubSlant = 5.0f, kSubBorderThick = 1.2f, kClearSubTextAlpha = 248.0f;
         inline constexpr float kSubBgAlpha = 232.0f, kSubBorderAlpha = 210.0f;
-        inline constexpr int kClearSubBgR = 8, kClearSubBgG = 14, kClearSubBgB = 20;
-        inline constexpr int kClearSubBdR = 72, kClearSubBdG = 246, kClearSubBdB = 152;
-        inline constexpr int kClearSubTxR = 236, kClearSubTxG = 255, kClearSubTxB = 244;
+        inline constexpr int kClearSubBgR = 20, kClearSubBgG = 22, kClearSubBgB = 18;
+        inline constexpr int kClearSubBdR = 146, kClearSubBdG = 198, kClearSubBdB = 118;
+        inline constexpr int kClearSubTxR = 236, kClearSubTxG = 232, kClearSubTxB = 218;
 
         // B. 3Dヘリパッド境界リング ＆ ウェイポイント
         inline constexpr int kRingSegs = 32;
         inline constexpr float kRingMaxDrawDist = 42.0f, kRingLiftY = 0.06f, kRingLockedThick = 2.0f;
         inline constexpr float kRingFilledThick = 4.0f, kRingReadyThick = 2.5f, kRingPulseBaseA = 140.0f, kRingPulseAmpA = 85.0f;
-        inline constexpr uint32_t kRingLockedCol = UI_COL32(255, 82, 68, 130), kRingFilledCol = UI_COL32(255, 214, 64, 245);
-        inline constexpr int kRingReadyR = 48, kRingReadyG = 255, kRingReadyB = 142;
+        inline constexpr uint32_t kRingLockedCol = UI_COL32(214, 86, 72, 140), kRingFilledCol = UI_COL32(232, 192, 86, 245);
+        inline constexpr int kRingReadyR = 136, kRingReadyG = 198, kRingReadyB = 112;
 
         inline constexpr float kLockedMarkerDist = 18.0f, kMarkerBaseY = 2.15f, kMarkerBobAmp = 0.12f;
         inline constexpr float kMarkerClampX = 120.0f, kMarkerClampTop = 75.0f, kMarkerClampBot = 110.0f;
         inline constexpr float kWpFont = 14.0f, kWpPadW = 22.0f, kWpPadH = 8.0f, kWpShadowX = 1.5f, kWpShadowY = 2.0f;
         inline constexpr float kWpSlant = 4.5f, kWpBorderThick = 1.2f, kWpStripeW = 3.6f, kWpTextShiftX = 2.0f;
-        inline constexpr uint32_t kWpOpenBg = UI_COL32(8, 28, 20, 236), kWpLockBg = UI_COL32(18, 12, 16, 234);
-        inline constexpr uint32_t kWpOpenBd = UI_COL32(62, 252, 156, 248), kWpLockBd = UI_COL32(255, 126, 104, 235);
-        inline constexpr uint32_t kWpOpenTx = UI_COL32(165, 255, 208, 255), kWpLockTx = UI_COL32(255, 174, 158, 250);
+        inline constexpr uint32_t kWpOpenBg = UI_COL32(22, 28, 20, 236), kWpLockBg = UI_COL32(28, 20, 18, 234);
+        inline constexpr uint32_t kWpOpenBd = UI_COL32(142, 196, 114, 248), kWpLockBd = UI_COL32(214, 114, 96, 235);
+        inline constexpr uint32_t kWpOpenTx = UI_COL32(218, 232, 202, 255), kWpLockTx = UI_COL32(236, 184, 168, 250);
 
         // C. EXTRACTION UNLOCKED バナー
         inline constexpr float kUnlockBannerH = 66.0f, kUnlockBannerY = 66.0f, kUnlockSlideY = 16.0f;
         inline constexpr float kUnlockSpriteAlpha = 250.0f, kUnlockSubPadW = 34.0f, kUnlockSubBotMargin = 42.0f;
         inline constexpr float kUnlockSubTextAlpha = 252.0f;
-        inline constexpr int kUnlockSubBgR = 8, kUnlockSubBgG = 16, kUnlockSubBgB = 20;
-        inline constexpr int kUnlockSubBdR = 62, kUnlockSubBdG = 248, kUnlockSubBdB = 152;
-        inline constexpr int kUnlockSubTxR = 228, kUnlockSubTxG = 255, kUnlockSubTxB = 238;
+        inline constexpr int kUnlockSubBgR = 20, kUnlockSubBgG = 22, kUnlockSubBgB = 18;
+        inline constexpr int kUnlockSubBdR = 146, kUnlockSubBdG = 198, kUnlockSubBdB = 118;
+        inline constexpr int kUnlockSubTxR = 234, kUnlockSubTxG = 230, kUnlockSubTxB = 216;
 
         // D. EXTRACTING カウントダウンバー
         inline constexpr float kCountdownBaseY = 68.0f, kCountdownHdrH = 58.0f;
@@ -405,11 +405,11 @@ namespace HudLayout
         inline constexpr float kBarTopGap = 4.0f, kBackdropPadX = 10.0f, kBackdropPadY = 4.0f, kBackdropRound = 2.0f;
         inline constexpr float kNearFullRatio = 0.75f, kPartBaseAlpha = 90.0f, kPartSpanAlpha = 160.0f;
         inline constexpr float kTimerOffsetY = 19.0f, kTimerDigitH = 25.0f;
-        inline constexpr uint32_t kBackdropCol = UI_COL32(6, 12, 16, 195), kSegNearFullCol = UI_COL32(255, 214, 62, 250);
-        inline constexpr uint32_t kSegActiveCol = UI_COL32(52, 250, 142, 248);
-        inline constexpr int kSegPartR = 110, kSegPartG = 255, kSegPartB = 178;
-        inline constexpr uint32_t kSegEmptyCol = UI_COL32(24, 38, 44, 175), kDigitNearFull = UI_COL32(255, 224, 88, 255);
-        inline constexpr uint32_t kDigitNormal = UI_COL32(225, 255, 238, 255);
+        inline constexpr uint32_t kBackdropCol = UI_COL32(18, 19, 16, 205), kSegNearFullCol = UI_COL32(232, 192, 86, 250);
+        inline constexpr uint32_t kSegActiveCol = UI_COL32(138, 196, 112, 248);
+        inline constexpr int kSegPartR = 168, kSegPartG = 212, kSegPartB = 144;
+        inline constexpr uint32_t kSegEmptyCol = UI_COL32(36, 38, 32, 180), kDigitNearFull = UI_COL32(238, 206, 108, 255);
+        inline constexpr uint32_t kDigitNormal = UI_COL32(236, 232, 218, 255);
     }
 
     // --- 画面右下：兵装インベントリ ＆ 湾曲30連PMAG断面 HUD ---
@@ -421,7 +421,7 @@ namespace HudLayout
         inline constexpr SlantedPanelStyle kPanelStyle = { 2.0f, 2.5f, HudPalette::kPanelShadow125,
         	HudPalette::kGunmetalBg234, HudPalette::kGunmetalBorder175, 1.1f };
 
-        inline constexpr uint32_t kReloadAccent = UI_COL32(58, 246, 152, 250), kLowAmmoAccent = UI_COL32(255, 156, 38, 248);
+        inline constexpr uint32_t kReloadAccent = UI_COL32(142, 196, 114, 250), kLowAmmoAccent = UI_COL32(224, 152, 62, 248);
 
         // 左コンパートメント：PMAGシースルー断面図
         inline constexpr float kMagWellX = 12.0f, kMagWellY = 8.0f, kMagW = 34.0f, kMagH = 74.0f, kClipPad = 4.0f;
@@ -460,14 +460,14 @@ namespace HudLayout
 
         // 右コンパートメント：M4A1シルエット・残弾・リロードバー
         inline constexpr float kRightOffsetX = 62.0f, kRightWidthTrim = 74.0f, kDivLeftShift = 5.0f, kDivPadY = 8.0f, kDivThick = 1.0f;
-        inline constexpr uint32_t kDivCol = UI_COL32(72, 92, 110, 105);
+        inline constexpr uint32_t kDivCol = UI_COL32(96, 96, 86, 115);
 
         inline constexpr float kTopOffsetY = 7.0f, kTopCenterOffY = 9.5f, kStatusFont = 14.0f, kStatusTextPadX = 2.0f;
-        inline constexpr uint32_t kReloadTextCol = UI_COL32(92, 255, 174, 255), kCancelTextCol = UI_COL32(255, 118, 104, 255);
-        inline constexpr uint32_t kEmptyTextCol = UI_COL32(255, 112, 98, 255), kLowAmmoTextCol = UI_COL32(255, 206, 78, 255);
+        inline constexpr uint32_t kReloadTextCol = UI_COL32(162, 208, 134, 255), kCancelTextCol = UI_COL32(224, 112, 98, 255);
+        inline constexpr uint32_t kEmptyTextCol = UI_COL32(224, 98, 86, 255), kLowAmmoTextCol = UI_COL32(232, 192, 86, 255);
 
         inline constexpr float kGunOriginPadX = 2.0f, kGunOriginPadY = 10.0f;
-        inline constexpr uint32_t kGunBodyCol = UI_COL32(190, 214, 232, 235), kGunOpticCol = UI_COL32(110, 226, 255, 230);
+        inline constexpr uint32_t kGunBodyCol = UI_COL32(204, 202, 188, 235), kGunOpticCol = UI_COL32(224, 186, 94, 235);
         inline constexpr HudRectPart kRifleSilhouetteParts[] = {
             {  0.0f, -2.0f, 16.0f,  5.5f, 1.0f, false }, // ストック
             { 16.0f, -3.5f, 46.0f,  3.5f, 1.0f, false }, // レシーバー
@@ -478,27 +478,27 @@ namespace HudLayout
         };
         inline constexpr float kBarrelStartX = 72.0f, kBarrelEndX = 92.0f, kBarrelOffY = -0.3f, kBarrelThick = 2.2f;
         inline constexpr float kCaliberFont = 13.0f;
-        inline constexpr uint32_t kCaliberCol = UI_COL32(182, 210, 232, 245);
+        inline constexpr uint32_t kCaliberCol = UI_COL32(194, 190, 174, 245);
 
         inline constexpr float kMidCenterY = 46.5f, kMagAmmoFont = 25.0f, kCapAmmoFont = 16.0f, kCapGapX = 6.0f;
         inline constexpr float kCapOffY = 2.5f, kReserveDigitH = 20.0f, kReserveOffY = 1.0f, kAmmoIconSize = 19.0f;
         inline constexpr float kAmmoIconGapX = 5.0f, kAmmoIconOffY = 1.0f, kAmmoIconRound = 2.5f;
 
-        inline constexpr uint32_t kMagZeroCol = UI_COL32(255, 92, 84, 255), kMagLowCol = UI_COL32(255, 204, 72, 255);
-        inline constexpr uint32_t kCapTextCol = UI_COL32(174, 196, 214, 240), kResHasCol = UI_COL32(226, 238, 248, 250);
-        inline constexpr uint32_t kResEmptyCol = UI_COL32(255, 102, 92, 245), kAmmoIconTint = UI_COL32(255, 255, 255, 240);
+        inline constexpr uint32_t kMagZeroCol = UI_COL32(224, 88, 78, 255), kMagLowCol = UI_COL32(232, 188, 82, 255);
+        inline constexpr uint32_t kCapTextCol = UI_COL32(174, 172, 160, 240), kResHasCol = UI_COL32(228, 224, 212, 250);
+        inline constexpr uint32_t kResEmptyCol = UI_COL32(224, 96, 86, 245), kAmmoIconTint = UI_COL32(246, 242, 232, 240);
 
         inline constexpr float kBotBarY = 69.0f, kReloadBarH = 16.0f, kPipBarH = 12.0f, kReloadBarSlant = 3.0f;
         inline constexpr float kReloadBarBdThick = 1.0f, kStageTickSlant = 2.0f, kStageTickThick = 1.6f, kStageFont = 12.0f;
-        inline constexpr uint32_t kReloadBarBg = UI_COL32(16, 26, 34, 242), kReloadBarBd = UI_COL32(82, 114, 132, 165);
-        inline constexpr uint32_t kStageEjectCol = UI_COL32(255, 192, 62, 245), kStageInsertCol = UI_COL32(72, 228, 255, 245);
-        inline constexpr uint32_t kStageBoltCol = UI_COL32(58, 250, 152, 250), kStageTickCol = UI_COL32(10, 15, 21, 240);
-        inline constexpr uint32_t kStageTextCol = UI_COL32(250, 254, 255, 255);
+        inline constexpr uint32_t kReloadBarBg = UI_COL32(26, 28, 24, 242), kReloadBarBd = UI_COL32(106, 106, 94, 170);
+        inline constexpr uint32_t kStageEjectCol = UI_COL32(224, 174, 72, 245), kStageInsertCol = UI_COL32(196, 192, 164, 245);
+        inline constexpr uint32_t kStageBoltCol = UI_COL32(138, 194, 112, 250), kStageTickCol = UI_COL32(16, 17, 14, 240);
+        inline constexpr uint32_t kStageTextCol = UI_COL32(244, 240, 228, 255);
 
         inline constexpr int kMaxAmmoPips = 40;
         inline constexpr float kPipGap = 1.6f, kMinPipW = 1.8f, kPipPadY = 1.5f, kPipTrimH = 3.0f, kPipSlant = 1.8f;
-        inline constexpr uint32_t kPipEmptyCol = UI_COL32(24, 34, 44, 195), kPipLowCol = UI_COL32(255, 168, 42, 248);
-        inline constexpr uint32_t kPipFullCol = UI_COL32(228, 204, 128, 242);
+        inline constexpr uint32_t kPipEmptyCol = UI_COL32(34, 36, 30, 195), kPipLowCol = UI_COL32(224, 152, 60, 248);
+        inline constexpr uint32_t kPipFullCol = UI_COL32(218, 190, 114, 242);
     }
 
     // --- 3D敵タクティカル頭上ゲージ・視界アーク・射撃予兆レーザー HUD ---
@@ -510,40 +510,40 @@ namespace HudLayout
         inline constexpr float kVisionDetectThresh = 0.08f, kVisionLiftY = 0.06f, kVisionArcThick = 1.8f;
         inline constexpr float kVisionSideThick = 1.2f, kAlertArcAlpha = 135.0f, kCalmArcAlpha = 78.0f;
         inline constexpr float kAlertSideAlpha = 85.0f, kCalmSideAlpha = 45.0f;
-        inline constexpr int kAlertArcR = 255, kAlertArcG = 192, kAlertArcB = 58, kCalmArcR = 140, kCalmArcG = 215, kCalmArcB = 245;
+        inline constexpr int kAlertArcR = 228, kAlertArcG = 176, kAlertArcB = 72, kCalmArcR = 204, kCalmArcG = 200, kCalmArcB = 182;
 
         inline constexpr float kMinTelegraphProg = 0.01f, kTelegraphTargetY = 0.56f, kTelegraphFlashBase = 0.55f;
         inline constexpr float kTelegraphFlashAmp = 0.45f, kBeamBaseAlpha = 85.0f, kBeamProgAlpha = 165.0f;
         inline constexpr float kBeamBaseThick = 1.2f, kBeamProgThick = 1.8f, kMuzzlePipBaseRad = 3.2f, kMuzzlePipProgRad = 3.0f;
-        inline constexpr int kBeamR = 255, kBeamG = 42, kBeamB = 46, kPipCoreR = 255, kPipCoreG = 220, kPipCoreB = 190;
-        inline constexpr int kPipOutR = 255, kPipOutG = 52, kPipOutB = 48;
+        inline constexpr int kBeamR = 228, kBeamG = 56, kBeamB = 52, kPipCoreR = 248, kPipCoreG = 216, kPipCoreB = 186;
+        inline constexpr int kPipOutR = 228, kPipOutG = 62, kPipOutB = 56;
 
         inline constexpr float kHeadHeightBase = 1.52f, kScreenCullMargin = 80.0f, kPatrolDetectThresh = 0.04f;
         inline constexpr float kWardenAlwaysDist = 9.5f, kSuspectPipRad = 7.5f, kSuspectOffsetY = 8.0f;
-        inline constexpr uint32_t kSuspectBg = UI_COL32(16, 22, 28, 220), kSuspectOutline = UI_COL32(255, 196, 56, 235);
-        inline constexpr uint32_t kSuspectFill = UI_COL32(255, 86, 56, 245);
+        inline constexpr uint32_t kSuspectBg = UI_COL32(22, 23, 20, 224), kSuspectOutline = UI_COL32(228, 184, 78, 235);
+        inline constexpr uint32_t kSuspectFill = UI_COL32(214, 82, 62, 245);
 
         inline constexpr float kWardenBarW = 96.0f, kNormalBarW = 56.0f, kWardenBarH = 8.5f, kNormalBarH = 6.5f;
         inline constexpr float kBarSlant = 3.0f, kWardenBorderThick = 1.5f, kNormalBorderThick = 1.0f, kMinHpFillRatio = 0.005f;
-        inline constexpr uint32_t kBarBg = UI_COL32(12, 16, 22, 232), kWardenFrameCol = UI_COL32(255, 206, 68, 240);
-        inline constexpr uint32_t kNormalFrameCol = UI_COL32(68, 84, 98, 175), kBarLagCol = UI_COL32(255, 242, 230, 235);
-        inline constexpr uint32_t kBarInvestigate = UI_COL32(255, 186, 48, 245), kBarWardenFill = UI_COL32(228, 38, 52, 252);
-        inline constexpr uint32_t kBarNormalFill = UI_COL32(242, 62, 62, 248);
+        inline constexpr uint32_t kBarBg = UI_COL32(20, 20, 18, 232), kWardenFrameCol = UI_COL32(226, 186, 86, 240);
+        inline constexpr uint32_t kNormalFrameCol = UI_COL32(94, 94, 84, 180), kBarLagCol = UI_COL32(238, 228, 210, 235);
+        inline constexpr uint32_t kBarInvestigate = UI_COL32(222, 168, 66, 245), kBarWardenFill = UI_COL32(198, 52, 52, 252);
+        inline constexpr uint32_t kBarNormalFill = UI_COL32(208, 66, 58, 248);
 
         inline constexpr float kBossFont = 13.0f, kBossPadW = 24.0f, kBossPadH = 5.0f, kBossGapY = 3.5f;
         inline constexpr float kBossSlant = 3.0f, kBossBorderThick = 1.1f, kBossPipX = 9.0f, kBossPipRad = 3.5f, kBossTextX = 16.5f;
-        inline constexpr uint32_t kBossBg = UI_COL32(26, 14, 16, 240), kBossBorder = UI_COL32(255, 208, 72, 240);
-        inline constexpr uint32_t kBossPipCol = UI_COL32(255, 214, 72, 255), kBossTextCol = UI_COL32(255, 230, 118, 255);
+        inline constexpr uint32_t kBossBg = UI_COL32(28, 18, 16, 240), kBossBorder = UI_COL32(224, 182, 84, 240);
+        inline constexpr uint32_t kBossPipCol = UI_COL32(228, 188, 86, 255), kBossTextCol = UI_COL32(242, 224, 164, 255);
 
         inline constexpr float kPillFont = 13.0f, kPillPadW = 18.0f, kPillPadH = 5.0f, kPillGapY = 4.0f;
         inline constexpr float kPillShadowX = 1.0f, kPillShadowY = 1.5f, kPillSlant = 3.2f, kPillBorderThick = 1.1f;
         inline constexpr float kPillTextShiftX = 1.0f, kReloadSubGapY = 2.0f, kReloadSubH = 2.5f, kReloadSubSlant = 1.5f;
 
-        inline constexpr uint32_t kPillReloadBg = UI_COL32(10, 26, 36, 238), kPillReloadBd = UI_COL32(82, 232, 255, 245);
-        inline constexpr uint32_t kPillReloadTx = UI_COL32(158, 246, 255, 255), kReloadSubCol = UI_COL32(82, 226, 255, 235);
-        inline constexpr uint32_t kPillSearchBg = UI_COL32(30, 22, 10, 238), kPillSearchBd = UI_COL32(255, 198, 62, 245);
-        inline constexpr uint32_t kPillSearchTx = UI_COL32(255, 228, 120, 255), kPillContactBg = UI_COL32(38, 12, 14, 240);
-        inline constexpr uint32_t kPillContactBd = UI_COL32(255, 88, 78, 250), kPillContactTx = UI_COL32(255, 158, 146, 255);
+        inline constexpr uint32_t kPillReloadBg = UI_COL32(26, 28, 26, 238), kPillReloadBd = UI_COL32(178, 184, 168, 240);
+        inline constexpr uint32_t kPillReloadTx = UI_COL32(228, 228, 214, 255), kReloadSubCol = UI_COL32(196, 198, 180, 235);
+        inline constexpr uint32_t kPillSearchBg = UI_COL32(34, 28, 16, 238), kPillSearchBd = UI_COL32(222, 178, 82, 245);
+        inline constexpr uint32_t kPillSearchTx = UI_COL32(240, 220, 152, 255), kPillContactBg = UI_COL32(38, 18, 16, 240);
+        inline constexpr uint32_t kPillContactBd = UI_COL32(210, 82, 72, 250), kPillContactTx = UI_COL32(240, 186, 176, 255);
     }
 
     // --- 3D物資探索カード HUD ---
@@ -553,25 +553,25 @@ namespace HudLayout
         inline constexpr float kHintKeyReserveW = 26.0f, kHintRightPadW = 16.0f, kNameRightPadW = 18.0f;
         inline constexpr float kMinCardW = 194.0f, kLeftIconColW = 56.0f, kCardH = 54.0f, kCardSlant = 7.0f;
         inline constexpr float kScreenClampPadX = 14.0f, kShadowX = 2.0f, kShadowY = 3.0f, kBorderThick = 1.4f;
-        inline constexpr float kIconSize = 38.0f, kIconPadX = 10.0f, kIconRounding = 3.0f, kIconBorderThick = 1.0f;
+        inline constexpr float kIconSize = 38.0f, kIconPadX = 10.0f, kIconRounding = 2.0f, kIconBorderThick = 1.0f;
 
         inline constexpr float kSearchingFont = 14.0f, kSearchingCenterY = 16.5f, kPctRightPadX = 10.0f;
         inline constexpr float kPctDigitH = 17.5f, kProgWidthTrim = 68.0f, kProgTopY = 33.5f, kProgH = 8.5f, kProgSlant = 3.0f;
 
         inline constexpr float kIdleNameCenterY = 16.0f, kKeyW = 20.0f, kKeyH = 17.5f, kKeyTopY = 28.5f;
-        inline constexpr float kKeyRounding = 3.0f, kKeyBorderThick = 1.2f, kKeyFont = 13.0f, kHintGapX = 6.0f;
+        inline constexpr float kKeyRounding = 2.0f, kKeyBorderThick = 1.2f, kKeyFont = 13.0f, kHintGapX = 6.0f;
 
         inline constexpr float kFarPipOuterRad = 6.2f, kFarPipInnerRad = 2.6f, kFarDistFont = 13.0f, kFarDistOffsetY = 14.5f;
 
-        inline constexpr uint32_t kCardBg = UI_COL32(9, 15, 22, 240), kRareBorder = UI_COL32(255, 208, 62, 248);
-        inline constexpr uint32_t kNormalBorder = UI_COL32(52, 246, 146, 240);
-        inline constexpr uint32_t kSearchingCol = UI_COL32(150, 255, 202, 255), kPctCol = UI_COL32(255, 222, 82, 255);
-        inline constexpr uint32_t kProgBg = UI_COL32(20, 32, 28, 242), kRareNameCol = UI_COL32(255, 226, 98, 255);
-        inline constexpr uint32_t kNormalNameCol = UI_COL32(244, 250, 255, 255), kKeyBg = UI_COL32(18, 38, 30, 245);
-        inline constexpr uint32_t kRareHintCol = UI_COL32(255, 228, 114, 255), kNormalHintCol = UI_COL32(114, 255, 184, 255);
-        inline constexpr uint32_t kFarRarePip = UI_COL32(255, 212, 62, 235);
-        inline constexpr uint32_t kFarNormalPip = UI_COL32(82, 228, 172, 215), kFarPipBg = UI_COL32(12, 18, 24, 225);
-        inline constexpr uint32_t kFarDistCol = UI_COL32(220, 236, 248, 225);
+        inline constexpr uint32_t kCardBg = UI_COL32(20, 21, 18, 240), kRareBorder = UI_COL32(228, 188, 86, 248);
+        inline constexpr uint32_t kNormalBorder = UI_COL32(138, 188, 114, 240);
+        inline constexpr uint32_t kSearchingCol = UI_COL32(198, 224, 178, 255), kPctCol = UI_COL32(236, 202, 102, 255);
+        inline constexpr uint32_t kProgBg = UI_COL32(28, 30, 24, 242), kRareNameCol = UI_COL32(240, 212, 124, 255);
+        inline constexpr uint32_t kNormalNameCol = UI_COL32(238, 234, 222, 255), kKeyBg = UI_COL32(34, 38, 30, 245);
+        inline constexpr uint32_t kRareHintCol = UI_COL32(236, 208, 126, 255), kNormalHintCol = UI_COL32(182, 214, 156, 255);
+        inline constexpr uint32_t kFarRarePip = UI_COL32(232, 192, 86, 235);
+        inline constexpr uint32_t kFarNormalPip = UI_COL32(148, 196, 124, 215), kFarPipBg = UI_COL32(20, 21, 18, 225);
+        inline constexpr uint32_t kFarDistCol = UI_COL32(218, 214, 200, 225);
     }
 
     // --- 被弾方向インジケーター ＆ 低体力赤ビネット演出 ---
@@ -610,10 +610,10 @@ namespace HudLayout
         inline constexpr float kWallGuideThick = 1.0f, kWallDotRad = 3.4f, kHitDotRad = 3.8f;
         inline constexpr int kImpactDotSegs = 12;
 
-        inline constexpr uint32_t kGlowLocked = UI_COL32(255, 198, 58, 52), kGlowNormal = UI_COL32(62, 255, 162, 38);
-        inline constexpr uint32_t kCoreLocked = UI_COL32(255, 224, 92, 190), kCoreNormal = UI_COL32(118, 255, 188, 152);
-        inline constexpr uint32_t kDotLocked = UI_COL32(255, 238, 130, 248), kDotNormal = UI_COL32(165, 255, 212, 238);
-        inline constexpr uint32_t kWallGuideCol = UI_COL32(255, 110, 92, 42), kWallDotCol = UI_COL32(255, 142, 96, 235);
+        inline constexpr uint32_t kGlowLocked = UI_COL32(232, 186, 76, 52), kGlowNormal = UI_COL32(158, 206, 126, 34);
+        inline constexpr uint32_t kCoreLocked = UI_COL32(242, 206, 102, 195), kCoreNormal = UI_COL32(198, 224, 168, 148);
+        inline constexpr uint32_t kDotLocked = UI_COL32(248, 224, 134, 248), kDotNormal = UI_COL32(224, 238, 202, 235);
+        inline constexpr uint32_t kWallGuideCol = UI_COL32(214, 104, 86, 42), kWallDotCol = UI_COL32(224, 132, 92, 235);
     }
 
     namespace Reticle
@@ -621,26 +621,26 @@ namespace HudLayout
         // 全体マップ時のマウスカーソル
         inline constexpr float kMapCursorBaseR = 6.5f, kMapCursorSpanMul = 1.6f, kMapShadowThick = 2.8f;
         inline constexpr float kMapFgThick = 1.3f, kMapPipRad = 3.2f;
-        inline constexpr uint32_t kMapShadowCol = UI_COL32(6, 10, 14, 210), kMapFgCol = UI_COL32(120, 238, 255, 240);
+        inline constexpr uint32_t kMapShadowCol = UI_COL32(12, 13, 10, 210), kMapFgCol = UI_COL32(232, 200, 114, 240);
 
-        inline constexpr uint32_t kShadowCol = UI_COL32(8, 12, 16, 215);
+        inline constexpr uint32_t kShadowCol = UI_COL32(12, 13, 10, 215);
 
         // [C] 銃収納ダッシュブラケット
         inline constexpr float kHolsterGap = 6.5f, kHolsterArm = 3.6f, kHolsterShadowThick = 2.8f;
         inline constexpr float kHolsterFgThick = 1.4f, kHolsterDotShadowR = 2.4f, kHolsterDotFgR = 1.5f;
         inline constexpr int kSmallDotSegs = 10;
-        inline constexpr uint32_t kHolsterCol = UI_COL32(210, 228, 242, 195);
+        inline constexpr uint32_t kHolsterCol = UI_COL32(226, 222, 208, 200);
 
         // リロード円形プログレス
         inline constexpr float kReloadRadius = 14.5f, kReloadBusyExpandPx = 2.2f;
         inline constexpr int kReloadSegs = 32;
         inline constexpr float kReloadBgThick = 4.4f, kReloadTrackThick = 2.2f, kReloadMinProg = 0.01f;
         inline constexpr float kReloadArcThick = 3.0f, kReloadDotShadowR = 2.6f, kReloadDotFgR = 1.7f;
-        inline constexpr uint32_t kReloadBgCol = UI_COL32(8, 14, 20, 205), kReloadTrackCol = UI_COL32(190, 210, 225, 68);
-        inline constexpr uint32_t kReloadArcCol = UI_COL32(255, 202, 74, 242), kReloadDotCol = UI_COL32(255, 214, 102, 235);
-        inline constexpr uint32_t kReloadStageEjectCol = UI_COL32(255, 196, 62, 248);
-        inline constexpr uint32_t kReloadStageInsCol   = UI_COL32(78, 234, 255, 248);
-        inline constexpr uint32_t kReloadStageBoltCol  = UI_COL32(62, 252, 156, 252);
+        inline constexpr uint32_t kReloadBgCol = UI_COL32(16, 17, 14, 205), kReloadTrackCol = UI_COL32(204, 200, 186, 68);
+        inline constexpr uint32_t kReloadArcCol = UI_COL32(228, 188, 86, 242), kReloadDotCol = UI_COL32(238, 206, 112, 235);
+        inline constexpr uint32_t kReloadStageEjectCol = UI_COL32(228, 178, 72, 248);
+        inline constexpr uint32_t kReloadStageInsCol   = UI_COL32(214, 210, 188, 248);
+        inline constexpr uint32_t kReloadStageBoltCol  = UI_COL32(142, 198, 114, 252);
 
         // レティクル直下：弾切れ [R] リロード ／ リロード進捗 ／ 装填完了プロンプト
         inline constexpr int kReticleLowAmmoThreshold = 5;
@@ -653,20 +653,20 @@ namespace HudLayout
         inline constexpr float kAlertShakeAmpPx = 5.2f, kAlertShakeFreq = 36.0f, kEmptyPulseSpeed = 9.0f;
         inline constexpr float kCompleteFlashDuration = 0.55f, kCompleteBracketOff = 12.0f, kCompleteBracketArm = 3.6f;
 
-        inline constexpr uint32_t kEmptyPillBg     = UI_COL32(28, 10, 14, 242);
-        inline constexpr uint32_t kEmptyPillBdLo   = UI_COL32(255, 72, 64, 235);
-        inline constexpr uint32_t kEmptyPillBdHi   = UI_COL32(255, 196, 62, 255);
-        inline constexpr uint32_t kEmptyKeyBg      = UI_COL32(58, 22, 18, 250);
-        inline constexpr uint32_t kEmptyKeyBd      = UI_COL32(255, 206, 68, 255);
-        inline constexpr uint32_t kEmptyKeyTx      = UI_COL32(255, 244, 196, 255);
-        inline constexpr uint32_t kEmptyTextCol    = UI_COL32(255, 236, 230, 255);
-        inline constexpr uint32_t kLowPillBg       = UI_COL32(24, 18, 10, 222);
-        inline constexpr uint32_t kLowPillBd       = UI_COL32(255, 186, 56, 225);
-        inline constexpr uint32_t kLowKeyBg        = UI_COL32(46, 34, 14, 240);
-        inline constexpr uint32_t kLowTextCol      = UI_COL32(255, 226, 138, 248);
-        inline constexpr uint32_t kReloadPillBg    = UI_COL32(9, 17, 25, 236);
-        inline constexpr uint32_t kCompletePillBg  = UI_COL32(10, 32, 22, 232);
-        inline constexpr uint32_t kCompleteCol     = UI_COL32(72, 252, 162, 250);
+        inline constexpr uint32_t kEmptyPillBg     = UI_COL32(32, 18, 16, 242);
+        inline constexpr uint32_t kEmptyPillBdLo   = UI_COL32(214, 78, 68, 235);
+        inline constexpr uint32_t kEmptyPillBdHi   = UI_COL32(232, 188, 82, 255);
+        inline constexpr uint32_t kEmptyKeyBg      = UI_COL32(58, 28, 22, 250);
+        inline constexpr uint32_t kEmptyKeyBd      = UI_COL32(232, 192, 86, 255);
+        inline constexpr uint32_t kEmptyKeyTx      = UI_COL32(246, 236, 204, 255);
+        inline constexpr uint32_t kEmptyTextCol    = UI_COL32(244, 232, 224, 255);
+        inline constexpr uint32_t kLowPillBg       = UI_COL32(28, 24, 16, 226);
+        inline constexpr uint32_t kLowPillBd       = UI_COL32(224, 178, 76, 225);
+        inline constexpr uint32_t kLowKeyBg        = UI_COL32(46, 38, 20, 240);
+        inline constexpr uint32_t kLowTextCol      = UI_COL32(238, 214, 146, 248);
+        inline constexpr uint32_t kReloadPillBg    = UI_COL32(20, 21, 18, 236);
+        inline constexpr uint32_t kCompletePillBg  = UI_COL32(24, 34, 22, 232);
+        inline constexpr uint32_t kCompleteCol     = UI_COL32(154, 206, 126, 250);
 
         // 通常射撃クロスヘア
         inline constexpr float kLockedKickThresh = 0.35f, kNormalKickThresh = 0.30f, kBaseGap = 5.2f;
@@ -687,11 +687,11 @@ namespace HudLayout
         inline constexpr float kCenterDotShadowR = 2.8f, kCenterDotFgR = 1.85f;
         inline constexpr int kCenterDotSegs = 12;
 
-        inline constexpr uint32_t kMainDefaultCol = UI_COL32(126, 255, 192, 242), kDotDefaultCol = UI_COL32(185, 255, 220, 252);
-        inline constexpr uint32_t kMainEmptyCol = UI_COL32(255, 92, 86, 245), kDotEmptyCol = UI_COL32(255, 138, 128, 252);
-        inline constexpr uint32_t kMainLockKickCol = UI_COL32(255, 172, 74, 252), kMainLockCol = UI_COL32(255, 222, 86, 250);
-        inline constexpr uint32_t kDotLockCol = UI_COL32(255, 244, 156, 255), kMainKickCol = UI_COL32(176, 255, 212, 248);
-        inline constexpr uint32_t kDotKickCol = UI_COL32(232, 255, 242, 255);
+        inline constexpr uint32_t kMainDefaultCol = UI_COL32(240, 236, 220, 244), kDotDefaultCol = UI_COL32(248, 244, 232, 252);
+        inline constexpr uint32_t kMainEmptyCol = UI_COL32(224, 82, 74, 245), kDotEmptyCol = UI_COL32(236, 124, 114, 252);
+        inline constexpr uint32_t kMainLockKickCol = UI_COL32(234, 158, 72, 252), kMainLockCol = UI_COL32(238, 198, 86, 250);
+        inline constexpr uint32_t kDotLockCol = UI_COL32(248, 226, 138, 255), kMainKickCol = UI_COL32(246, 240, 218, 248);
+        inline constexpr uint32_t kDotKickCol = UI_COL32(252, 248, 236, 255);
     }
 
     // --- フローティングテキスト・デバッグギズモ・チュートリアル看板 ---
@@ -701,15 +701,15 @@ namespace HudLayout
         inline constexpr float kPillBorderThick = 1.2f, kPillTextShiftX = 1.5f, kBgAlphaScale = 226.0f;
 
         inline constexpr CalloutBadgeSpec kBadges[] = {
-            { "HOSTILE DOWN",     u8"撃破！",     32, 12, 14,  255, 198,  68,  255, 232, 118 },
-            { "TARGET DESTROYED", u8"標的破壊！", 10, 32, 22,   72, 250, 162,  150, 255, 204 },
-            { "GRAZE",            u8"GRAZE",      14, 22, 30,  156, 196, 224,  220, 238, 250 },
+            { "HOSTILE DOWN",     u8"撃破",     32, 18, 16,  228, 186,  84,  242, 220, 146 },
+            { "TARGET DESTROYED", u8"標的破壊", 22, 32, 20,  142, 196, 116,  218, 232, 200 },
+            { "GRAZE",            u8"GRAZE",    24, 26, 22,  168, 168, 154,  224, 222, 208 },
         };
 
         inline constexpr float kCritFont = 22.0f, kNormalFont = 17.0f, kTextShadowScale = 0.90f;
         inline constexpr size_t kMaxCritSubLen = 4;
         inline constexpr float kCritSubFont = 12.0f, kCritSubOffsetMul = 0.68f;
-        inline constexpr int kCritSubR = 255, kCritSubG = 226, kCritSubB = 98;
+        inline constexpr int kCritSubR = 236, kCritSubG = 204, kCritSubB = 108;
     }
 
     namespace DebugHud
@@ -717,7 +717,7 @@ namespace HudLayout
         // サウンドギズモ
         inline constexpr int kSoundRingSegs = 32;
         inline constexpr float kSoundRingLiftY = 0.05f, kSoundAlphaScale = 200.0f, kSoundLineThick = 2.0f;
-        inline constexpr int kSoundR = 0, kSoundG = 200, kSoundB = 255;
+        inline constexpr int kSoundR = 214, kSoundG = 186, kSoundB = 108;
 
         // パフォーマンステレメトリ (F3)
         inline constexpr float kPanelX = 228.0f, kPanelY = 68.0f, kPanelW = 296.0f, kPanelH = 158.0f;
@@ -726,11 +726,11 @@ namespace HudLayout
         inline constexpr float kTextPadX = 16.0f, kTitleOffsetY = 7.0f, kFpsOffsetY = 34.0f, kHpOffsetY = 56.0f;
         inline constexpr float kAmmoOffsetY = 78.0f, kLootOffsetY = 100.0f, kPropsOffsetY = 124.0f;
 
-        inline constexpr uint32_t kPanelBg = UI_COL32(8, 13, 19, 224), kPanelBorder = UI_COL32(72, 232, 255, 165);
-        inline constexpr uint32_t kHeaderLineCol = UI_COL32(72, 232, 255, 92);
-        inline constexpr uint32_t kTitleCol = UI_COL32(72, 232, 255, 245), kFpsCol = UI_COL32(236, 244, 250, 245);
-        inline constexpr uint32_t kStatCol = UI_COL32(198, 214, 228, 240), kLootCol = UI_COL32(238, 204, 126, 245);
-        inline constexpr uint32_t kPropsCol = UI_COL32(156, 174, 192, 235);
+        inline constexpr uint32_t kPanelBg = UI_COL32(20, 21, 18, 228), kPanelBorder = UI_COL32(174, 166, 134, 180);
+        inline constexpr uint32_t kHeaderLineCol = UI_COL32(154, 148, 120, 110);
+        inline constexpr uint32_t kTitleCol = UI_COL32(228, 192, 98, 245), kFpsCol = UI_COL32(236, 232, 220, 245);
+        inline constexpr uint32_t kStatCol = UI_COL32(206, 204, 192, 240), kLootCol = UI_COL32(228, 194, 112, 245);
+        inline constexpr uint32_t kPropsCol = UI_COL32(174, 174, 162, 235);
     }
 
     namespace TutorialSign
@@ -746,12 +746,12 @@ namespace HudLayout
         inline constexpr float kDuckZoneTopRatio = 0.37f, kDuckZoneBotRatio = 0.67f, kDuckZoneHalfW = 85.0f, kDuckRetreatGapY = 8.0f;
 
         inline constexpr SlantedPanelStyle kPanelStyle = { 2.0f, 3.0f, HudPalette::kPanelShadow145,
-        	HudPalette::kGunmetalBg238, UI_COL32(92, 118, 140, 195), 1.2f };
+        	HudPalette::kGunmetalBg238, UI_COL32(114, 114, 102, 195), 1.2f };
         inline constexpr float kSlant = 5.5f, kStripeW = 4.0f, kDividerOffY = 4.0f, kDividerExtraX = 2.0f;
         inline constexpr float kDividerThick = 1.0f, kMsgOffY = 8.0f;
 
-        inline constexpr uint32_t kStripeCol = UI_COL32(255, 198, 58, 248), kHeaderCol = UI_COL32(255, 212, 78, 255);
-        inline constexpr uint32_t kDividerCol = UI_COL32(86, 112, 134, 135), kMessageCol = UI_COL32(242, 248, 255, 255);
+        inline constexpr uint32_t kStripeCol = UI_COL32(228, 188, 86, 248), kHeaderCol = UI_COL32(236, 200, 98, 255);
+        inline constexpr uint32_t kDividerCol = UI_COL32(106, 106, 94, 135), kMessageCol = UI_COL32(238, 234, 222, 255);
     }
 
     // --- 3D地面ルート案内・標的マーカー・画面端方向ガイド HUD ---
@@ -829,10 +829,10 @@ namespace HudLayout
         inline constexpr float kLootMinTagY = 144.0f, kLootTagOffsetY = 31.0f, kLootTagSlant = 4.0f;
         inline constexpr float kLootTagBorderThick = 1.2f, kLootTagStripeW = 3.6f, kLootTextShiftX = 1.5f;
 
-        inline constexpr uint32_t kLootTetherCol = UI_COL32(72, 232, 255, 135), kLootAnchorCol = UI_COL32(150, 248, 255, 210);
-        inline constexpr uint32_t kLootPulseCol = UI_COL32(72, 232, 255, 110), kLootPipBg = UI_COL32(10, 24, 34, 235);
-        inline constexpr uint32_t kLootPipCore = UI_COL32(195, 252, 255, 255), kLootTagBg = UI_COL32(9, 18, 28, 238);
-        inline constexpr uint32_t kLootTagBd = UI_COL32(72, 232, 255, 248), kLootTagText = UI_COL32(220, 252, 255, 255);
+        inline constexpr uint32_t kLootTetherCol = UI_COL32(218, 194, 126, 135), kLootAnchorCol = UI_COL32(234, 214, 152, 210);
+        inline constexpr uint32_t kLootPulseCol = UI_COL32(218, 194, 126, 110), kLootPipBg = UI_COL32(24, 26, 22, 235);
+        inline constexpr uint32_t kLootPipCore = UI_COL32(242, 232, 192, 255), kLootTagBg = UI_COL32(20, 21, 18, 238);
+        inline constexpr uint32_t kLootTagBd = UI_COL32(224, 188, 94, 248), kLootTagText = UI_COL32(240, 234, 216, 255);
 
         // 画面端オフスクリーン方向ポインター
         inline constexpr float kOffscreenProjLiftY = 1.2f, kSafeMarginX = 72.0f, kSafeMarginTop = 68.0f;
@@ -847,7 +847,7 @@ namespace HudLayout
         inline constexpr float kEdgeClampBot = 92.0f, kEdgePillSlant = 4.0f, kEdgeBorderThick = 1.2f;
         inline constexpr float kEdgeStripeW = 3.6f, kEdgeTextShiftX = 1.5f;
 
-        inline constexpr uint32_t kArrowOutlineCol = UI_COL32(10, 15, 22, 235), kEdgePillBg = UI_COL32(9, 15, 23, 238);
+        inline constexpr uint32_t kArrowOutlineCol = UI_COL32(16, 17, 14, 235), kEdgePillBg = UI_COL32(20, 21, 18, 238);
     }
 
     // --- 画面右上：クエスト進行ガイド HUD ---
@@ -873,10 +873,10 @@ namespace HudLayout
         inline constexpr float kCalloutSlant = 3.0f, kCalloutBorderThick = 1.1f, kCalloutStripeW = 3.4f;
         inline constexpr float kActionTextPadX = 10.0f, kActionLine1Y = 11.0f, kActionLine2Y = 28.5f;
 
-        inline constexpr uint32_t kHeaderCol = UI_COL32(255, 214, 84, 255), kPhaseBg = UI_COL32(16, 28, 38, 238);
-        inline constexpr uint32_t kDividerCol = UI_COL32(82, 106, 126, 125), kIdleCheckCol = UI_COL32(120, 144, 162, 205);
-        inline constexpr uint32_t kStepDoneText = UI_COL32(138, 236, 178, 225), kStepIdleText = UI_COL32(176, 194, 210, 220);
-        inline constexpr uint32_t kCalloutBg = UI_COL32(12, 22, 32, 238);
+        inline constexpr uint32_t kHeaderCol = UI_COL32(232, 194, 96, 255), kPhaseBg = UI_COL32(28, 30, 26, 238);
+        inline constexpr uint32_t kDividerCol = UI_COL32(104, 104, 92, 125), kIdleCheckCol = UI_COL32(146, 146, 134, 205);
+        inline constexpr uint32_t kStepDoneText = UI_COL32(168, 208, 144, 225), kStepIdleText = UI_COL32(194, 192, 180, 220);
+        inline constexpr uint32_t kCalloutBg = UI_COL32(26, 28, 24, 238);
 
         inline constexpr const char8_t* kStep1Text   = u8"1. 木箱を射撃で破壊して補給";
         inline constexpr const char8_t* kStep2Format = u8"2. 標的を破壊 (%d/%d)";
@@ -890,24 +890,24 @@ namespace HudLayout
 
         inline constexpr ControlGuideItemSpec kItems[kItemCount] = {
             { "WASD",  u8"移動",     HudPalette::kCyanAccent         },
-            { "LMB",   u8"射撃",     UI_COL32(255, 198, 58, 255)     },
+            { "LMB",   u8"射撃",     UI_COL32(228, 188, 90, 255)     },
             { "SPACE", u8"回避",     HudPalette::kCyanAccent         },
-            { "R",     u8"リロード", UI_COL32(255, 186, 52, 255)     },
+            { "R",     u8"リロード", UI_COL32(226, 182, 84, 255)     },
             { "E",     u8"回収",     HudPalette::kEmeraldAccent      },
-            { "M",     u8"地図",     UI_COL32(255, 206, 68, 255)     },
+            { "M",     u8"地図",     UI_COL32(228, 192, 96, 255)     },
         };
 
         inline constexpr float kBarW = 568.0f, kBarH = 24.0f, kBarX = 376.0f, kBottomMargin = 8.0f, kDescFont = 13.0f;
-        inline constexpr float kBarRounding = 4.0f, kBarBorderThick = 1.0f, kInnerWidthTrim = 12.0f;
+        inline constexpr float kBarRounding = 3.0f, kBarBorderThick = 1.0f, kInnerWidthTrim = 12.0f;
         inline constexpr float kCellStartPadX = 7.0f, kKeyFont = 12.0f, kKeyPadW = 8.0f, kKeyH = 17.0f;
-        inline constexpr float kKeyRounding = 2.5f, kKeyBorderThick = 1.0f, kDescGapX = 4.0f, kGlowBaseAlpha = 145.0f;
+        inline constexpr float kKeyRounding = 2.0f, kKeyBorderThick = 1.0f, kDescGapX = 4.0f, kGlowBaseAlpha = 145.0f;
         inline constexpr float kGlowPulseAlpha = 105.0f;
 
-        inline constexpr uint32_t kBarBg = UI_COL32(8, 13, 20, 208), kBarBorder = UI_COL32(76, 102, 122, 145);
-        inline constexpr uint32_t kKeyIdleBg = UI_COL32(22, 34, 46, 232), kKeyIdleBd = UI_COL32(102, 128, 148, 185);
-        inline constexpr uint32_t kKeyIdleTx = UI_COL32(242, 248, 255, 255), kDescIdleTx = UI_COL32(204, 222, 238, 245);
-        inline constexpr uint32_t kKeyActiveBg = UI_COL32(22, 68, 88, 245), kKeyHighlightBg = UI_COL32(34, 52, 32, 240);
-        inline constexpr uint32_t kKeyUrgentBg = UI_COL32(68, 20, 22, 248), kKeyUrgentCol = UI_COL32(255, 96, 78, 255);
+        inline constexpr uint32_t kBarBg = UI_COL32(18, 19, 16, 214), kBarBorder = UI_COL32(98, 98, 86, 155);
+        inline constexpr uint32_t kKeyIdleBg = UI_COL32(34, 36, 30, 232), kKeyIdleBd = UI_COL32(118, 118, 104, 185);
+        inline constexpr uint32_t kKeyIdleTx = UI_COL32(238, 234, 222, 255), kDescIdleTx = UI_COL32(204, 202, 190, 245);
+        inline constexpr uint32_t kKeyActiveBg = UI_COL32(58, 52, 32, 245), kKeyHighlightBg = UI_COL32(42, 54, 34, 240);
+        inline constexpr uint32_t kKeyUrgentBg = UI_COL32(68, 26, 24, 248), kKeyUrgentCol = UI_COL32(226, 94, 80, 255);
     }
 
     // --- タクティカルレーダー・コンパウンドジオメトリ共通定数 (Radar) ---
@@ -917,19 +917,19 @@ namespace HudLayout
         inline constexpr float kWorldMinX = -34.0f, kWorldMaxX = 34.0f, kWorldMinZ = -12.0f, kWorldMaxZ = 69.0f;
         inline constexpr float kWorldSpanX = kWorldMaxX - kWorldMinX, kWorldSpanZ = kWorldMaxZ - kWorldMinZ;
 
-        inline constexpr float kCanvasRounding = 3.0f, kCanvasBorderThick = 1.2f, kMapInnerPad = 5.5f, kClipInset = 1.0f;
+        inline constexpr float kCanvasRounding = 2.0f, kCanvasBorderThick = 1.2f, kMapInnerPad = 5.5f, kClipInset = 1.0f;
         inline constexpr size_t kMaxConvexVerts = 12, kMaxPolylineVerts = 32;
 
-        inline constexpr uint32_t kForestBgCol = UI_COL32(7, 13, 14, 246), kCanvasBorderCol = UI_COL32(72, 98, 118, 185);
+        inline constexpr uint32_t kForestBgCol = UI_COL32(18, 21, 16, 246), kCanvasBorderCol = UI_COL32(102, 102, 90, 185);
 
         // 戦術グリッド線
         inline constexpr float kGridMinX = -30.0f, kGridMaxX = 30.0f, kGridMinZ = -10.0f, kGridMaxZ = 60.0f;
         inline constexpr float kGridStep = 10.0f, kGridLineThick = 1.0f;
-        inline constexpr uint32_t kGridLineCol = UI_COL32(28, 44, 52, 85);
+        inline constexpr uint32_t kGridLineCol = UI_COL32(72, 74, 64, 72);
 
         // 要塞床面凸ポリゴン頂点テーブル
-        inline constexpr uint32_t kFloorStandardCol = UI_COL32(24, 38, 50, 236), kFloorVaultCol = UI_COL32(34, 42, 34, 238);
-        inline constexpr uint32_t kFloorHelipadCol = UI_COL32(22, 44, 48, 240);
+        inline constexpr uint32_t kFloorStandardCol = UI_COL32(38, 42, 34, 236), kFloorVaultCol = UI_COL32(48, 44, 34, 238);
+        inline constexpr uint32_t kFloorHelipadCol = UI_COL32(36, 46, 36, 240);
 
         inline constexpr Vector2 kPolySouthHeli[]  = { {-10.0f, 6.5f}, {-10.0f, -5.5f}, {-6.0f, -9.5f}, {6.0f, -9.5f}, {10.0f, -5.5f}, {10.0f, 6.5f} };
         inline constexpr Vector2 kPolySouthHub[]   = { {-10.0f, 23.6f}, {-10.0f, 6.5f}, {10.0f, 6.5f}, {10.0f, 23.6f} };
@@ -968,8 +968,8 @@ namespace HudLayout
         inline constexpr float kBridgeCenterXs[]   = { -14.0f, 14.0f };
         inline constexpr float kBridgeHalfW = 1.55f, kBridgeMaxZ = 33.1f, kBridgeMinZ = 26.9f, kBridgeRounding = 1.5f;
         inline constexpr float kBridgeBorderThick = 1.1f, kRiverEdgeThick = 1.0f;
-        inline constexpr uint32_t kRiverFillCol = UI_COL32(18, 72, 122, 220), kRiverEdgeCol = UI_COL32(72, 168, 232, 165);
-        inline constexpr uint32_t kBridgeFillCol = UI_COL32(148, 114, 72, 245), kBridgeBorderCol = UI_COL32(236, 202, 138, 230);
+        inline constexpr uint32_t kRiverFillCol = UI_COL32(58, 98, 118, 224), kRiverEdgeCol = UI_COL32(114, 152, 168, 165);
+        inline constexpr uint32_t kBridgeFillCol = UI_COL32(154, 126, 86, 245), kBridgeBorderCol = UI_COL32(218, 194, 142, 230);
 
         // 障害物・針葉樹のマップ分類閾値
         inline constexpr float kObsMinExtY = 0.35f, kObsMaxExtXZ = 20.0f, kRiverCenterZ = 30.0f;
@@ -979,12 +979,12 @@ namespace HudLayout
         inline constexpr float kTreeOutlineThick = 1.0f, kFenceMinExtX = 1.4f, kFenceMaxExtZ = 0.45f;
         inline constexpr float kFenceMinExtY = 1.1f, kLargeWallMinExtY = 1.3f;
 
-        inline constexpr uint32_t kTreeFillCol = UI_COL32(18, 56, 38, 155), kTreeOutlineCol = UI_COL32(42, 108, 72, 130);
-        inline constexpr uint32_t kFenceFillCol = UI_COL32(108, 152, 182, 235), kWallFillCol = UI_COL32(68, 92, 112, 235);
-        inline constexpr uint32_t kCoverFillCol = UI_COL32(108, 124, 92, 210);
+        inline constexpr uint32_t kTreeFillCol = UI_COL32(42, 62, 44, 170), kTreeOutlineCol = UI_COL32(72, 98, 70, 140);
+        inline constexpr uint32_t kFenceFillCol = UI_COL32(138, 142, 126, 235), kWallFillCol = UI_COL32(86, 90, 78, 235);
+        inline constexpr uint32_t kCoverFillCol = UI_COL32(118, 124, 96, 210);
 
         // 外郭境界ポリライン
-        inline constexpr int kBorderAlphaFull = 225, kBorderAlphaMini = 195, kBorderR = 126, kBorderG = 192, kBorderB = 228;
+        inline constexpr int kBorderAlphaFull = 225, kBorderAlphaMini = 195, kBorderR = 166, kBorderG = 164, kBorderB = 144;
         inline constexpr float kBorderThickFull = 1.8f, kBorderThickMini = 1.3f;
 
         inline constexpr Vector2 kBorderSouthOuter[] = {
@@ -1019,41 +1019,41 @@ namespace HudLayout
 
         // 誘導パス・物資・LZ・標的・敵・プレイヤーアイコン
         inline constexpr float kPathThickFull = 2.6f, kPathThickMini = 1.9f;
-        inline constexpr uint32_t kPathExtractCol = UI_COL32(52, 250, 148, 220), kPathNormalCol = UI_COL32(72, 232, 255, 220);
+        inline constexpr uint32_t kPathExtractCol = UI_COL32(148, 204, 124, 225), kPathNormalCol = UI_COL32(228, 194, 102, 220);
 
         inline constexpr float kLootGoldFullR = 5.6f, kLootNormFullR = 4.2f, kLootGoldMiniR = 4.0f, kLootNormMiniR = 3.0f;
-        inline constexpr uint32_t kLootGoldCol = UI_COL32(255, 214, 52, 250), kLootNormCol = UI_COL32(72, 236, 178, 225);
-        inline constexpr uint32_t kLootOutlineCol = UI_COL32(10, 16, 22, 230);
+        inline constexpr uint32_t kLootGoldCol = UI_COL32(236, 198, 86, 250), kLootNormCol = UI_COL32(158, 202, 134, 225);
+        inline constexpr uint32_t kLootOutlineCol = UI_COL32(18, 19, 16, 230);
 
         inline constexpr float kLzRadiusFull = 8.5f, kLzRadiusMini = 5.6f;
         inline constexpr int kLzCircleSegs = 16;
         inline constexpr float kLzCircleThick = 1.8f, kLzBaseAlpha = 190.0f, kLzPulseAlpha = 65.0f;
         inline constexpr float kLzWaveBaseR = 2.5f, kLzWavePulseR = 3.5f, kLzWaveMaxAlpha = 150.0f, kLzWaveThick = 1.3f;
-        inline constexpr int kLzOpenR = 52, kLzOpenG = 255, kLzOpenB = 146;
-        inline constexpr uint32_t kLzLockedCol = UI_COL32(255, 118, 88, 195), kLzBgCol = UI_COL32(12, 28, 22, 225);
+        inline constexpr int kLzOpenR = 148, kLzOpenG = 204, kLzOpenB = 122;
+        inline constexpr uint32_t kLzLockedCol = UI_COL32(214, 118, 92, 195), kLzBgCol = UI_COL32(24, 28, 22, 225);
 
         inline constexpr float kTargetRadiusFull = 6.2f, kTargetRadiusMini = 4.4f, kTargetPulseBaseR = 2.0f, kTargetPulseAmpR = 3.0f;
         inline constexpr int kTargetPulseSegs = 14;
         inline constexpr float kTargetPulseThick = 1.3f, kTargetNumFont = 13.0f, kTargetNumOffX = 6.5f, kTargetNumOffY = -7.5f;
-        inline constexpr uint32_t kTargetPriCol = UI_COL32(255, 212, 58, 255), kTargetSecCol = UI_COL32(255, 96, 72, 245);
-        inline constexpr uint32_t kTargetOutline = UI_COL32(255, 255, 255, 220), kTargetPulseCol = UI_COL32(255, 214, 62, 185);
-        inline constexpr uint32_t kTargetNumCol = UI_COL32(255, 236, 148, 255);
+        inline constexpr uint32_t kTargetPriCol = UI_COL32(234, 194, 82, 255), kTargetSecCol = UI_COL32(214, 96, 76, 245);
+        inline constexpr uint32_t kTargetOutline = UI_COL32(244, 240, 228, 220), kTargetPulseCol = UI_COL32(232, 196, 88, 185);
+        inline constexpr uint32_t kTargetNumCol = UI_COL32(242, 222, 148, 255);
 
         inline constexpr float kEnemyMaxConeDist = 8.0f, kEnemyConeRangeMul = 0.65f, kEnemyRadiusFull = 4.8f, kEnemyRadiusMini = 3.5f;
         inline constexpr int kEnemyCircleSegs = 10;
         inline constexpr float kEnemyOutlineThick = 1.0f;
-        inline constexpr uint32_t kEnemyConeAlert = UI_COL32(255, 58, 58, 58), kEnemyConeCalm = UI_COL32(255, 196, 68, 42);
-        inline constexpr uint32_t kEnemyAlertCol = UI_COL32(255, 52, 52, 255), kEnemyCalmCol = UI_COL32(255, 146, 52, 245);
-        inline constexpr uint32_t kEnemyOutlineCol = UI_COL32(12, 16, 22, 230);
+        inline constexpr uint32_t kEnemyConeAlert = UI_COL32(214, 68, 58, 58), kEnemyConeCalm = UI_COL32(224, 178, 78, 42);
+        inline constexpr uint32_t kEnemyAlertCol = UI_COL32(214, 66, 58, 255), kEnemyCalmCol = UI_COL32(218, 142, 68, 245);
+        inline constexpr uint32_t kEnemyOutlineCol = UI_COL32(18, 19, 16, 230);
 
         inline constexpr float kPlayerAimLen = 7.5f, kPlayerAimHalfAng = 0.30f, kPlayerRadiusFull = 6.8f;
         inline constexpr float kPlayerRadiusMini = 5.2f, kPlayerTipMul = 1.25f, kPlayerBackMul = 0.80f;
         inline constexpr float kPlayerWingMul = 0.78f, kPlayerOutlineThick = 1.4f;
-        inline constexpr uint32_t kPlayerConeCol = UI_COL32(82, 246, 255, 52), kPlayerFillCol = UI_COL32(95, 248, 255, 255);
-        inline constexpr uint32_t kPlayerOutline = UI_COL32(8, 16, 24, 245);
+        inline constexpr uint32_t kPlayerConeCol = UI_COL32(236, 228, 194, 52), kPlayerFillCol = UI_COL32(244, 238, 214, 255);
+        inline constexpr uint32_t kPlayerOutline = UI_COL32(18, 19, 16, 245);
 
         inline constexpr float kNorthFont = 13.0f, kNorthPadX = 6.0f, kNorthPadY = 4.0f;
-        inline constexpr uint32_t kNorthCol = UI_COL32(168, 204, 228, 235);
+        inline constexpr uint32_t kNorthCol = UI_COL32(204, 200, 184, 235);
     }
 
     // --- 左上ミニマップ ＆ [M] 全体作戦マップオーバーレイ (Minimap) ---
@@ -1073,17 +1073,17 @@ namespace HudLayout
         inline constexpr float kLootBarBorderThick = 1.0f, kLootIconSize = 18.0f, kLootIconPadX = 8.0f;
         inline constexpr float kLootIconRound = 2.5f, kLootTextRightPad = 8.0f, kLootDigitH = 17.0f;
 
-        inline constexpr uint32_t kMiniTopLineCol = UI_COL32(72, 232, 255, 240), kSectorTextCol = UI_COL32(174, 238, 255, 255);
-        inline constexpr uint32_t kFooterTextCol = UI_COL32(204, 224, 240, 245), kLootBarBorder = UI_COL32(158, 134, 72, 175);
-        inline constexpr uint32_t kLootIconTint = UI_COL32(255, 255, 255, 250), kLootValueCol = UI_COL32(255, 220, 82, 255);
+        inline constexpr uint32_t kMiniTopLineCol = UI_COL32(224, 186, 92, 240), kSectorTextCol = UI_COL32(232, 224, 200, 255);
+        inline constexpr uint32_t kFooterTextCol = UI_COL32(204, 202, 188, 245), kLootBarBorder = UI_COL32(158, 134, 72, 175);
+        inline constexpr uint32_t kLootIconTint = UI_COL32(246, 242, 232, 250), kLootValueCol = UI_COL32(236, 202, 98, 255);
 
         // B. 全体作戦マップオーバーレイ ([M])
-        inline constexpr uint32_t kBackdropDimCol = UI_COL32(4, 8, 14, 196);
+        inline constexpr uint32_t kBackdropDimCol = UI_COL32(10, 11, 9, 204);
         inline constexpr float kBoardW = 768.0f, kBoardH = 596.0f, kBoardOffsetY = 10.0f, kBoardSlant = 10.0f;
         inline constexpr float kBoardTopLineThick = 2.8f;
 
         inline constexpr SlantedPanelStyle kBoardPanelStyle = { 3.0f, 4.0f, HudPalette::kPanelShadow175,
-        	UI_COL32(10, 16, 24, 248), UI_COL32(92, 124, 148, 220), 1.5f };
+        	UI_COL32(20, 21, 18, 248), UI_COL32(124, 122, 108, 220), 1.5f };
 
         inline constexpr float kBoardTitleFont = 16.0f, kBoardTitlePadX = 20.0f, kBoardHeaderCenterY = 19.0f;
         inline constexpr float kCloseHintFont = 14.0f, kCloseHintRightPad = 18.0f, kHeaderDivLeftPad = 16.0f;
@@ -1105,30 +1105,30 @@ namespace HudLayout
 
         // 全体マップ エリア名ピルラベル
         inline constexpr float kZoneLabelFont = 13.0f, kZoneLabelHalfPadX = 5.0f, kZoneLabelHalfPadY = 2.5f;
-        inline constexpr float kZoneLabelPadW = 10.0f, kZoneLabelPadH = 5.0f, kZoneLabelRound = 3.0f;
-        inline constexpr uint32_t kZoneLabelBg = UI_COL32(8, 13, 20, 224);
+        inline constexpr float kZoneLabelPadW = 10.0f, kZoneLabelPadH = 5.0f, kZoneLabelRound = 2.0f;
+        inline constexpr uint32_t kZoneLabelBg = UI_COL32(18, 19, 16, 224);
 
         inline constexpr MapZoneLabelSpec kZoneLabels[] = {
-            {   0.0f, -3.5f, u8"START",        UI_COL32(165, 242, 255, 250) },
-            {  18.0f,  8.5f, u8"東：射撃場",    UI_COL32(242, 248, 255, 250) },
-            {  27.5f, 20.5f, u8"密輸ドック",    UI_COL32(148, 246, 198, 250) },
-            { -18.5f, 15.5f, u8"西：訓練場",    UI_COL32(242, 248, 255, 250) },
-            { -14.0f, 30.0f, u8"西の橋",        UI_COL32(255, 226, 150, 255) },
-            {  14.0f, 30.0f, u8"東の橋",        UI_COL32(255, 226, 150, 255) },
-            {   0.0f, 30.0f, u8"中央河川",      UI_COL32(138, 208, 252, 240) },
-            { -15.5f, 41.5f, u8"北西：広場",    UI_COL32(242, 248, 255, 250) },
-            { -22.5f, 59.5f, u8"秘宝庫",        UI_COL32(255, 224, 88, 255)  },
-            {  16.5f, 41.5f, u8"北東：司令部",  UI_COL32(242, 248, 255, 250) },
-            {  15.5f, 63.2f, u8"GOAL: 脱出LZ",  UI_COL32(98, 255, 168, 255)  },
+            {   0.0f, -3.5f, u8"START",        UI_COL32(236, 226, 186, 250) },
+            {  18.0f,  8.5f, u8"東：射撃場",    UI_COL32(236, 232, 220, 250) },
+            {  27.5f, 20.5f, u8"密輸ドック",    UI_COL32(188, 214, 162, 250) },
+            { -18.5f, 15.5f, u8"西：訓練場",    UI_COL32(236, 232, 220, 250) },
+            { -14.0f, 30.0f, u8"西の橋",        UI_COL32(232, 206, 138, 255) },
+            {  14.0f, 30.0f, u8"東の橋",        UI_COL32(232, 206, 138, 255) },
+            {   0.0f, 30.0f, u8"中央河川",      UI_COL32(146, 184, 204, 240) },
+            { -15.5f, 41.5f, u8"北西：広場",    UI_COL32(236, 232, 220, 250) },
+            { -22.5f, 59.5f, u8"秘宝庫",        UI_COL32(236, 204, 98, 255)  },
+            {  16.5f, 41.5f, u8"北東：司令部",  UI_COL32(236, 232, 220, 250) },
+            {  15.5f, 63.2f, u8"脱出LZ",       UI_COL32(158, 210, 132, 255) },
         };
 
         inline constexpr MapLegendItemSpec kLegendItems[] = {
-            { UI_COL32(95, 248, 255, 255),  true,  u8"現在地・誘導ルート"         },
-            { UI_COL32(255, 212, 58, 255),  false, u8"破壊標的 [1] - [4]"         },
-            { UI_COL32(72, 236, 178, 255),  false, u8"補給物資（弾薬・回復・現金）" },
-            { UI_COL32(255, 214, 52, 255),  false, u8"黄金アヒル像（高額秘宝）"   },
-            { UI_COL32(255, 96, 52, 255),   true,  u8"敵兵・視界コーン"           },
-            { UI_COL32(52, 255, 146, 255),  true,  u8"脱出LZ（標的4基破壊で開放）" },
+            { UI_COL32(244, 238, 214, 255), true,  u8"現在地・誘導ルート"         },
+            { UI_COL32(234, 194, 82, 255),  false, u8"破壊標的 [1] - [4]"         },
+            { UI_COL32(158, 202, 134, 255), false, u8"補給物資（弾薬・回復・現金）" },
+            { UI_COL32(236, 198, 86, 255),  false, u8"黄金アヒル像（高額秘宝）"   },
+            { UI_COL32(214, 86, 64, 255),   true,  u8"敵兵・視界コーン"           },
+            { UI_COL32(148, 204, 122, 255), true,  u8"脱出LZ（標的4基破壊で開放）" },
         };
 
         inline constexpr const char8_t* kGuideSteps[] = {
@@ -1140,11 +1140,11 @@ namespace HudLayout
             u8"・[C] ダッシュ / [Y] 上空視点",
         };
 
-        inline constexpr uint32_t kBoardTopLineCol = UI_COL32(255, 206, 68, 250), kBoardTitleCol = UI_COL32(255, 218, 82, 255);
-        inline constexpr uint32_t kCloseHintCol = UI_COL32(192, 226, 248, 248), kHeaderDivCol = UI_COL32(76, 102, 122, 145);
-        inline constexpr uint32_t kCurrentHdrCol = UI_COL32(138, 236, 255, 255);
-        inline constexpr uint32_t kSideDivCol = UI_COL32(76, 102, 122, 130), kSubHdrCol = UI_COL32(255, 214, 82, 255);
-        inline constexpr uint32_t kLegendPipOut = UI_COL32(255, 255, 255, 195), kLegendTextCol = UI_COL32(236, 244, 252, 250);
-        inline constexpr uint32_t kGuideTipCol = UI_COL32(162, 232, 255, 248);
+        inline constexpr uint32_t kBoardTopLineCol = UI_COL32(228, 188, 90, 250), kBoardTitleCol = UI_COL32(238, 228, 194, 255);
+        inline constexpr uint32_t kCloseHintCol = UI_COL32(194, 192, 178, 248), kHeaderDivCol = UI_COL32(104, 104, 92, 145);
+        inline constexpr uint32_t kCurrentHdrCol = UI_COL32(228, 192, 98, 255);
+        inline constexpr uint32_t kSideDivCol = UI_COL32(104, 104, 92, 130), kSubHdrCol = UI_COL32(228, 192, 98, 255);
+        inline constexpr uint32_t kLegendPipOut = UI_COL32(240, 236, 224, 195), kLegendTextCol = UI_COL32(228, 224, 212, 250);
+        inline constexpr uint32_t kGuideTipCol = UI_COL32(204, 198, 168, 248);
     }
 }

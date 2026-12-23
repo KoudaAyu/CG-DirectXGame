@@ -280,10 +280,13 @@ namespace
 
     std::wstring SelectBestJapaneseUIFont(HDC hdc)
     {
+        // Windows標準搭載かつゲームUI向けに締まりのある和文ゴシックを優先選択
         const wchar_t* candidates[] = {
-            L"BIZ UDPGothic",
+            L"Yu Gothic",
+            L"Noto Sans JP",
+            L"Meiryo",
             L"Yu Gothic UI",
-            L"Meiryo UI",
+            L"BIZ UDPGothic",
             L"MS UI Gothic",
         };
         for (const wchar_t* face : candidates)
@@ -299,6 +302,28 @@ namespace
             }
         }
         return L"MS UI Gothic";
+    }
+
+    std::wstring SelectBestLatinTacticalFont(HDC hdc)
+    {
+        // 英数字・タイマー・弾薬表示向け DIN 1451系タクティカルサンセリフ
+        const wchar_t* candidates[] = {
+            L"Bahnschrift",
+            L"Franklin Gothic Medium",
+        };
+        for (const wchar_t* face : candidates)
+        {
+            bool found = false;
+            LOGFONTW lf{};
+            lf.lfCharSet = DEFAULT_CHARSET;
+            wcsncpy_s(lf.lfFaceName, face, _TRUNCATE);
+            EnumFontFamiliesExW(hdc, &lf, EnumFontCheckProc, reinterpret_cast<LPARAM>(&found), 0);
+            if (found)
+            {
+                return face;
+            }
+        }
+        return L"";
     }
 
     LRESULT CALLBACK WheelSubclassProc(
@@ -1086,6 +1111,7 @@ bool TacticalUICanvas::Initialize(DirectXCom* dx, WindowAPI* windowAPI)
     }
     SetMapMode(memDC_, MM_TEXT);
     fontFaceName_ = SelectBestJapaneseUIFont(memDC_);
+    latinFontFaceName_ = SelectBestLatinTacticalFont(memDC_);
 
     if (!CreatePipeline() || !CreateFontAtlas() || !CreateDynamicBuffers())
     {
@@ -1128,6 +1154,11 @@ void TacticalUICanvas::Finalize()
         {
             DeleteObject(kv.second.hFont);
             kv.second.hFont = nullptr;
+        }
+        if (kv.second.hLatinFont)
+        {
+            DeleteObject(kv.second.hLatinFont);
+            kv.second.hLatinFont = nullptr;
         }
     }
     fontBuckets_.clear();
@@ -1730,7 +1761,9 @@ TacticalUICanvas::FontBucket& TacticalUICanvas::GetOrCreateFontBucket(UIFontRole
     FontBucket bucket{};
     bucket.pixelHeight = pixelHeight;
 
-    const int weight = (role == UIFontRole::DefaultJP) ? FW_MEDIUM : FW_BOLD;
+    const int weight = (role == UIFontRole::TitleBoldJP)
+        ? FW_BOLD
+        : ((role == UIFontRole::SubBoldJP) ? FW_BOLD : FW_SEMIBOLD);
     bucket.hFont = CreateFontW(
         -pixelHeight,
         0,
@@ -1747,16 +1780,39 @@ TacticalUICanvas::FontBucket& TacticalUICanvas::GetOrCreateFontBucket(UIFontRole
         DEFAULT_PITCH | FF_DONTCARE,
         fontFaceName_.c_str());
 
+    if (!latinFontFaceName_.empty())
+    {
+        // 英数字はDIN系 (Bahnschrift) を +1px 補正して和文キャップハイトと完全一致させる
+        const int latinWeight = (role == UIFontRole::DefaultJP) ? FW_SEMIBOLD : FW_BOLD;
+        bucket.hLatinFont = CreateFontW(
+            -(pixelHeight + 1),
+            0,
+            0,
+            0,
+            latinWeight,
+            FALSE,
+            FALSE,
+            FALSE,
+            DEFAULT_CHARSET,
+            OUT_TT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            ANTIALIASED_QUALITY,
+            DEFAULT_PITCH | FF_DONTCARE,
+            latinFontFaceName_.c_str());
+    }
+
     if (memDC_ && bucket.hFont)
     {
         SelectObject(memDC_, bucket.hFont);
         TEXTMETRICW tm{};
         if (GetTextMetricsW(memDC_, &tm))
         {
-            bucket.ascent  = tm.tmAscent;
-            bucket.descent = tm.tmDescent;
-            bucket.baseOffsetY = static_cast<float>(pixelHeight - (tm.tmAscent + tm.tmDescent)) * 0.5f +
-                                 static_cast<float>(tm.tmAscent);
+            // OpenType CJK の過剰な InternalLeading を除外し、EM高基準で垂直中央を揃える
+            const int effAscent = (std::max)(1, static_cast<int>(tm.tmAscent - tm.tmInternalLeading));
+            const int effDescent = (std::max)(1, static_cast<int>(tm.tmDescent));
+            bucket.ascent  = effAscent;
+            bucket.descent = effDescent;
+            bucket.baseOffsetY = static_cast<float>(pixelHeight) * 0.88f;
         }
     }
 
@@ -1767,7 +1823,7 @@ TacticalUICanvas::FontBucket& TacticalUICanvas::GetOrCreateFontBucket(UIFontRole
 float TacticalUICanvas::GetBucketLineHeight(UIFontRole role, int pixelHeight)
 {
     FontBucket& b = GetOrCreateFontBucket(role, pixelHeight);
-    return static_cast<float>((std::max)(b.pixelHeight, b.ascent + b.descent));
+    return static_cast<float>(b.pixelHeight);
 }
 
 const TacticalUICanvas::GlyphQuad* TacticalUICanvas::AcquireGlyph(
@@ -1800,7 +1856,8 @@ const TacticalUICanvas::GlyphQuad* TacticalUICanvas::AcquireGlyph(
         return &res.first->second;
     };
 
-    SelectObject(memDC_, bucket.hFont);
+    const bool useLatinFont = (bucket.hLatinFont != nullptr && codepoint >= 0x20u && codepoint <= 0x7Eu);
+    SelectObject(memDC_, useLatinFont ? bucket.hLatinFont : bucket.hFont);
 
     const wchar_t wch = (codepoint <= kBmpMaxCodepoint) ? static_cast<wchar_t>(codepoint) : L'?';
 

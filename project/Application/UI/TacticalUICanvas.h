@@ -310,6 +310,7 @@ private:
     struct FontBucket
     {
         HFONT hFont = nullptr;
+        HFONT hLatinFont = nullptr;
         int pixelHeight = kDefaultBucketPx;
         int ascent = kDefaultAscentPx;
         int descent = kDefaultDescentPx;
@@ -343,7 +344,8 @@ private:
     int atlasDirtyYMax_ = 0;
 
     HDC memDC_ = nullptr;
-    std::wstring fontFaceName_ = L"BIZ UDPGothic";
+    std::wstring fontFaceName_ = L"Yu Gothic";
+    std::wstring latinFontFaceName_ = L"Bahnschrift";
     std::unordered_map<FontBucketKey, FontBucket, FontBucketKeyHash> fontBuckets_;
     std::vector<uint8_t> glyphScratch_;
     TacticalFont fonts_[kFontRoleCount]{};

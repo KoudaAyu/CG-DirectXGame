@@ -159,13 +159,34 @@ void Player::Initialize(Object3dCom* object3dCom, Camera* camera)
     rifleMagObject_->SetReflectionFactor(PlayerTuning::Weapon::kMagazineReflection);
     rifleMagObject_->SetFresnelF0(PlayerTuning::Weapon::kMagazineFresnelF0);
 
+    // プレイヤー専用 3Dタクティカルバックパック（回収物資が増えるほど膨らむ）＆ 着脱式防弾ベスト
+    gearTextureIndex_ = TextureManager::GetInstance()->Load("Resources/white.png");
+    auto buildGearPart = [&](std::unique_ptr<Object3d>& dst, Object3d::ModelData& md, const Vector4& col)
+    {
+        md.material.textureFilePath = "Resources/white.png";
+        md.material.textureIndex = (gearTextureIndex_ != TextureManager::kInvalidTextureIndex) ? gearTextureIndex_ : 0u;
+        md.boundingRadius = DuckPartRig::kDuckPartBoundingRadius;
+        initWeaponPart(dst, md, col);
+    };
+
+    Object3d::ModelData packModel{};
+    // 尻尾(-0.88)ではなく背中上部(Z=-0.44..-0.14, Y=1.02..1.28)に収まる薄型タクティカルバックパック
+    DuckPartRig::AppendBox(packModel, { -0.26f, 1.02f, -0.44f }, {  0.26f, 1.26f, -0.14f }); // メインザック本体
+    DuckPartRig::AppendBox(packModel, { -0.22f, 1.24f, -0.40f }, {  0.22f, 1.32f, -0.20f }); // 上部ロール
+    buildGearPart(backpackObject_, packModel, { 0.34f, 0.38f, 0.25f, 1.0f });
+
+    Object3d::ModelData vestModel{};
+    DuckPartRig::AppendBox(vestModel, { -0.38f, 0.56f,  0.48f }, {  0.38f, 0.96f,  0.70f }); // 前面プレートキャリア
+    DuckPartRig::AppendBox(vestModel, { -0.30f, 0.62f,  0.68f }, {  0.30f, 0.78f,  0.75f }); // マガジンポーチ
+    buildGearPart(armorVestObject_, vestModel, { 0.28f, 0.31f, 0.26f, 1.0f });
+
     Reset();
 }
 
 void Player::Finalize()
 {
     if (collider_) { CollisionManager::GetInstance()->UnregisterCollider(collider_.get()); collider_.reset(); }
-    for (auto* part : { &leftFootObject_, &rightFootObject_, &leftWingObject_, &rightWingObject_, &object3d_, &rifleMagObject_, &rifleObject_ })
+    for (auto* part : { &leftFootObject_, &rightFootObject_, &leftWingObject_, &rightWingObject_, &backpackObject_, &armorVestObject_, &object3d_, &rifleMagObject_, &rifleObject_ })
     {
         part->reset();
     }
@@ -188,6 +209,9 @@ bool Player::ConsumeFootstepDust(Vector3& outWorldPos)
 void Player::Reset()
 {
     hp_ = maxHp_ = kDefaultMaxHp;
+    armor_ = 0.0f;
+    maxArmor_ = kDefaultMaxArmor;
+    stimTimer_ = 0.0f;
     isDead_ = hasAttackerPosition_ = false;
     invincibilityTimer_ = hitFlashTimer_ = 0.0f;
     lastAttackerPosition_ = kZeroVec3;
@@ -217,6 +241,12 @@ void Player::Reset()
     aimRayDistance_ = kDefaultAimRayDistance;
     recoilSideSign_ = 1;
     isMoving_ = isInCover_ = false;
+    adrenalineTimer_ = 0.0f;
+    killStreakCount_ = 0;
+    killStreakTimer_ = 0.0f;
+    reticleHitTimer_ = 0.0f;
+    reticleHitIsKill_ = false;
+    reticleHitIsCrit_ = false;
     position_ = drawPos_ = kZeroVec3;
 
     aimYaw_ = walkBlend_ = sprintBlend_ = idleAnimTime_ = smoothedLocalMoveRight_ = 0.0f;
@@ -384,19 +414,61 @@ void Player::UpdateDamageVisualTimers(float deltaTime)
     }
 }
 
+void Player::ActivateEnergyStim(float durationSec)
+{
+    stimTimer_ = (std::max)(stimTimer_, durationSec);
+    stamina_ = maxStamina_;
+    isSprintExhausted_ = false;
+}
+
+void Player::TriggerKillAdrenaline(bool isBoss)
+{
+    // 敵撃破時の爽快感ループ：スタミナ即回復＋マガジン緊急補充＋アドレナリン疾走＋キルストリーク加算
+    stamina_ = (std::min)(maxStamina_, stamina_ + (isBoss ? 100.0f : 38.0f));
+    isSprintExhausted_ = false;
+    adrenalineTimer_ = isBoss ? 5.0f : 3.4f;
+    if (killStreakTimer_ > 0.0f)
+    {
+        ++killStreakCount_;
+    }
+    else
+    {
+        killStreakCount_ = 1;
+    }
+    killStreakTimer_ = 5.5f;
+
+    // 連戦テンポを止めない戦術自動装填（Stage 2 広域レイドでは撃破ごとに弾倉へ即+6発／ボスは満タン）
+    if (RaidStats::GetInstance().IsFreeExtractionStage() && !isReloading_)
+    {
+        const int refill = isBoss ? maxMagazineAmmo_ : 6;
+        magazineAmmo_ = (std::min)(maxMagazineAmmo_, magazineAmmo_ + refill);
+    }
+}
+
+void Player::TriggerHitConfirm(bool isKill, bool isCritical)
+{
+    reticleHitTimer_ = isKill ? 0.24f : (isCritical ? 0.18f : 0.13f);
+    reticleHitIsKill_ = isKill;
+    reticleHitIsCrit_ = isCritical;
+}
+
 bool Player::UpdateDodgeAndMovement(float deltaTime, float frameScale)
 {
     isInIntroPose_ = false;
     moveInputDir_ = kZeroVec3;
+    const bool isWideRaid = RaidStats::GetInstance().IsFreeExtractionStage();
+    const float activeDodgeDur = isWideRaid ? 0.33f : kDodgeDuration;
+    const float activeDodgeSpd = isWideRaid ? 0.18f : kDodgeSpeed;
+    const float activeDodgeCost = isWideRaid ? 18.0f : kDodgeStaminaCost;
 
     if (isDodging_)
     {
         dodgeTimer_ -= deltaTime;
-        position_.x += dodgeDirection_.x * kDodgeSpeed * frameScale;
-        position_.z += dodgeDirection_.z * kDodgeSpeed * frameScale;
+        position_.x += dodgeDirection_.x * activeDodgeSpd * frameScale;
+        position_.z += dodgeDirection_.z * activeDodgeSpd * frameScale;
 
         // アヒルの形状を考慮した宙返りローリング放物線と地面埋もれ防止リフト包絡線
-        const float progress  = 1.0f - (std::max)(0.0f, dodgeTimer_ / kDodgeDuration);
+        const float progress  = 1.0f - (std::max)(0.0f, dodgeTimer_ / activeDodgeDur);
         const float rollAngle = progress * DuckPartRig::kTwoPi;
         const float liftY     = GameConfig::Player::kDodgeClearanceBase * (1.0f - std::cos(rollAngle))
                               + GameConfig::Player::kDodgeClearanceSide * std::abs(std::sin(rollAngle))
@@ -449,12 +521,12 @@ bool Player::UpdateDodgeAndMovement(float deltaTime, float frameScale)
     prevSpacePressed_ = isSpaceDown;
 
     // [SPACE] キーで回避ローリング開始
-    if (isSpaceTriggered && stamina_ >= kDodgeStaminaCost)
+    if (isSpaceTriggered && stamina_ >= activeDodgeCost)
     {
         isDodging_ = true;
         isSprinting_ = false;
-        dodgeTimer_ = kDodgeDuration;
-        stamina_ -= kDodgeStaminaCost;
+        dodgeTimer_ = activeDodgeDur;
+        stamina_ -= activeDodgeCost;
         if (isReloading_) CancelReloadWithNotify();
 
         dodgeDirection_ = (lenSq > 0.0f) ? moveDir : Vector3{ std::sin(aimYaw_), 0.0f, std::cos(aimYaw_) };
@@ -470,12 +542,22 @@ bool Player::UpdateDodgeAndMovement(float deltaTime, float frameScale)
     {
         // F7自動デモ中は審査員がパーティクルをじっくり追えるよう 0.78倍 の落ち着いた歩調にする
         const float demoSpeedScale = demoCtrl_.active ? 0.78f : 1.0f;
-        float speedMul = isWeaponHolstered_ ? kHolsterSpeedMultiplier : 1.0f;
+        const float baseFieldMul = isWideRaid ? 1.28f : 1.0f;
+        float speedMul = isWeaponHolstered_ ? (kHolsterSpeedMultiplier * baseFieldMul) : baseFieldMul;
         if (isSprinting_)
         {
-            speedMul = isWeaponHolstered_
-                ? (kSprintSpeedMultiplier * kSprintHolsterBonusMultiplier)
-                : kSprintSpeedMultiplier;
+            const float sprintBase = isWideRaid ? 2.35f : kSprintSpeedMultiplier;
+            const float holsterMul = isWideRaid ? 1.16f : kSprintHolsterBonusMultiplier;
+            speedMul = isWeaponHolstered_ ? (sprintBase * holsterMul) : sprintBase;
+        }
+        // 敵撃破アドレナリン (+22%) / エナジー刺激剤 (+18%)
+        if (adrenalineTimer_ > 0.0f)
+        {
+            speedMul *= 1.22f;
+        }
+        if (stimTimer_ > 0.0f)
+        {
+            speedMul *= 1.18f;
         }
         const float effectiveSpeed = kMoveSpeed * speedMul * demoSpeedScale;
         position_.x += moveDir.x * effectiveSpeed * frameScale;
@@ -491,19 +573,26 @@ void Player::UpdateSprint(float deltaTime, bool isMoving)
         isSprintExhausted_ = false;
     }
 
+    const bool isWideRaid = RaidStats::GetInstance().IsFreeExtractionStage();
     const bool textCaptured = AppDebugState::IsImGuiCapturingTextInput();
     const bool shiftHeld = !demoCtrl_.active && !textCaptured && IsAppKeyDown(VK_LSHIFT);
-    const bool canSprint = shiftHeld && isMoving && !isDodging_ && !isReloading_ && !isHealing_ && !isSprintExhausted_ && (stamina_ > 0.0f);
+    const bool freeHolsterSprint = (isWideRaid && isWeaponHolstered_) || (stimTimer_ > 0.0f);
+    const bool canSprint = shiftHeld && isMoving && !isDodging_ && !isReloading_ && !isHealing_ &&
+                           (freeHolsterSprint || (!isSprintExhausted_ && stamina_ > 0.0f));
 
     if (canSprint)
     {
         isSprinting_ = true;
-        stamina_ -= kSprintStaminaCostPerSec * deltaTime;
-        if (stamina_ <= 0.0f)
+        if (!freeHolsterSprint)
         {
-            stamina_ = 0.0f;
-            isSprinting_ = false;
-            isSprintExhausted_ = true;
+            const float drainRate = isWideRaid ? 6.5f : kSprintStaminaCostPerSec;
+            stamina_ -= drainRate * deltaTime;
+            if (stamina_ <= 0.0f)
+            {
+                stamina_ = 0.0f;
+                isSprinting_ = false;
+                isSprintExhausted_ = true;
+            }
         }
     }
     else
@@ -517,14 +606,26 @@ void Player::Update(float deltaTime, MouseInput* mouseInput)
     if (!object3d_) return;
     if (isDead_) { object3d_->Update(); return; }
 
+    if (adrenalineTimer_ > 0.0f) adrenalineTimer_ = (std::max)(0.0f, adrenalineTimer_ - deltaTime);
+    if (stimTimer_ > 0.0f) stimTimer_ = (std::max)(0.0f, stimTimer_ - deltaTime);
+    if (reticleHitTimer_ > 0.0f) reticleHitTimer_ = (std::max)(0.0f, reticleHitTimer_ - deltaTime);
+    if (killStreakTimer_ > 0.0f)
+    {
+        killStreakTimer_ = (std::max)(0.0f, killStreakTimer_ - deltaTime);
+        if (killStreakTimer_ <= 0.0f) killStreakCount_ = 0;
+    }
+
     const float frameScale = deltaTime * PlayerTuning::kReferenceFps;
     UpdateActionStates(deltaTime, mouseInput);
     UpdateDamageVisualTimers(deltaTime);
 
     const bool isMoving = UpdateDodgeAndMovement(deltaTime, frameScale);
-    if (!isDodging_ && !isSprinting_ && !isDead_)
+    const bool isWideRaid = RaidStats::GetInstance().IsFreeExtractionStage();
+    const float baseRegenRate = isWideRaid ? 44.0f : kStaminaRegenRate;
+    const float regenRate = (stimTimer_ > 0.0f) ? (baseRegenRate * 1.8f) : baseRegenRate;
+    if (!isDodging_ && (!isSprinting_ || (isWideRaid && isWeaponHolstered_) || stimTimer_ > 0.0f) && !isDead_)
     {
-        stamina_ = (std::min)(maxStamina_, stamina_ + kStaminaRegenRate * deltaTime);
+        stamina_ = (std::min)(maxStamina_, stamina_ + regenRate * deltaTime);
     }
     isMoving_ = isMoving;
     UpdateReticleRecoil(deltaTime);
@@ -817,7 +918,20 @@ void Player::SyncDuckVisualAndWeaponPose()
 
     const Matrix4x4 bodyRotMat = DuckPartRig::MakeLocalPitchRollThenYawMatrix(localPitchX, localRollZ, aimYaw_);
     const Vector3 bodyPos      = { position_.x, position_.y + idleBobY + walkBobY, position_.z };
-    SetObjectTransform(object3d_.get(), bodyPos, DuckPartRig::DecomposeRotationToEulerXYZ(bodyRotMat), bodyScale, true);
+    const Vector3 bodyRotEuler = DuckPartRig::DecomposeRotationToEulerXYZ(bodyRotMat);
+    SetObjectTransform(object3d_.get(), bodyPos, bodyRotEuler, bodyScale, true);
+
+    // 3Dバックパック（回収金額に応じてわずかに膨張）＆ 防弾プレートキャリア（Armor > 0 のみ着用表示）
+    const float lootPuff = 1.0f + (std::clamp)(static_cast<float>(lootValue_) / 120000.0f, 0.0f, 1.0f) * 0.16f;
+    if (backpackObject_)
+    {
+        SetObjectTransform(backpackObject_.get(), bodyPos, bodyRotEuler,
+            { bodyScale.x * lootPuff, bodyScale.y * (1.0f + (lootPuff - 1.0f) * 0.5f), bodyScale.z * lootPuff }, true);
+    }
+    if (armorVestObject_)
+    {
+        SetObjectTransform(armorVestObject_.get(), bodyPos, bodyRotEuler, bodyScale, true);
+    }
 
     // 左右の水かき足IKソルバ
     const float strideLen = kVisualStrideBase + kStrideSprintAdd   * sprintBlend_;
@@ -1006,6 +1120,8 @@ void Player::SetIntroTransform(const Vector3& offset, const Vector3& scale, cons
 
     const Vector3 p = position_ + offset;
     SetObjectTransform(object3d_.get(), p, rotate, scale, true);
+    if (backpackObject_)  SetObjectTransform(backpackObject_.get(),  p, rotate, scale, true);
+    if (armorVestObject_) SetObjectTransform(armorVestObject_.get(), p, rotate, scale, true);
     SyncDuckVisualAndWeaponPose();
 
     if (rifleObject_)
@@ -1155,7 +1271,23 @@ void Player::TakeDamage(float damage, const std::string& attackerName, const std
         dodgeTimer_ = 0.0f;
     }
 
-    hp_ -= damage;
+    // 防弾アーマー装着中：銃弾ダメージの 60% を防弾プレートが肩代わり吸収
+    float hpDamage = damage;
+    if (damage < 1000.0f && armor_ > 0.0f)
+    {
+        const float absorbWant = damage * 0.60f;
+        const float absorbed = (std::min)(armor_, absorbWant);
+        armor_ -= absorbed;
+        hpDamage = (std::max)(1.0f, damage - absorbed);
+        TacticalAudio::Play2D("Resources/Audio/SE_Impact_Metal.wav", 0.65f, 80, "player_armor_hit");
+        if (armor_ <= 0.0f)
+        {
+            armor_ = 0.0f;
+            TacticalAudio::Play2D("Resources/Audio/SE_Target_Break.wav", 0.72f, 120, "player_armor_break");
+        }
+    }
+
+    hp_ -= hpDamage;
     // F7自動デモプレイ中は実演が途中敗北で途切れないようHP下限を保護（救急キット回復パーティクル実演へ繋げる）
     if (demoCtrl_.active && damage < 1000.0f && hp_ < 28.0f)
     {
@@ -1356,6 +1488,22 @@ void Player::Draw(const RenderContext& ctx)
 
     drawPart(object3d_.get(), playerCtx);
     for (Object3d* limb : limbs) drawPart(limb, playerCtx);
+
+    const RenderContext gearCtx = makePartContext(gearTextureIndex_);
+    if (backpackObject_)
+    {
+        const Vector3 origBpPos = backpackObject_->GetTranslate();
+        if (hitFlashTimer_ > 0.0f) backpackObject_->SetTranslate(origBpPos + shakeDelta);
+        drawPart(backpackObject_.get(), gearCtx);
+        if (hitFlashTimer_ > 0.0f) { backpackObject_->SetTranslate(origBpPos); backpackObject_->Update(); }
+    }
+    if (armorVestObject_ && armor_ > 0.0f)
+    {
+        const Vector3 origVestPos = armorVestObject_->GetTranslate();
+        if (hitFlashTimer_ > 0.0f) armorVestObject_->SetTranslate(origVestPos + shakeDelta);
+        drawPart(armorVestObject_.get(), gearCtx);
+        if (hitFlashTimer_ > 0.0f) { armorVestObject_->SetTranslate(origVestPos); armorVestObject_->Update(); }
+    }
 
     if (!isDead_ && rifleObject_)
     {

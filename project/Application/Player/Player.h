@@ -98,11 +98,20 @@ public:
     bool IsWeaponHolstered() const { return isWeaponHolstered_; }
     bool WasDryReload() const { return wasDryReload_; }
 
-    // --- 体力 & ダメージ関連 ---
+    // --- 体力 & アーマー & ダメージ関連 ---
+    static constexpr float kDefaultMaxArmor = 50.0f;
     void TakeDamage(float damage, const std::string& attackerName = "HOSTILE PATROL", const std::string& cause = "7.62x39mm PS CARTRIDGE (CHEST PENETRATION)", const Vector3* attackerPos = nullptr);
     float GetHP() const { return hp_; }
     float GetMaxHP() const { return maxHp_; }
     float GetHPRatio() const { return maxHp_ > 0.0f ? hp_ / maxHp_ : 0.0f; }
+    float GetArmor() const { return armor_; }
+    float GetMaxArmor() const { return maxArmor_; }
+    float GetArmorRatio() const { return maxArmor_ > 0.0f ? armor_ / maxArmor_ : 0.0f; }
+    void AddArmor(float amount) { armor_ = (std::min)(maxArmor_, armor_ + amount); }
+    void SetArmor(float val) { armor_ = (std::clamp)(val, 0.0f, maxArmor_); }
+    void ActivateEnergyStim(float durationSec = 12.0f);
+    float GetStimTimer() const { return stimTimer_; }
+    bool IsStimActive() const { return stimTimer_ > 0.0f; }
     bool IsDead() const { return isDead_; }
     const std::string& GetCauseOfDeath() const { return causeOfDeath_; }
     const std::string& GetLastAttackerName() const { return lastAttackerName_; }
@@ -153,6 +162,16 @@ public:
     bool IsInCover() const { return isInCover_; }
     void SetInCover(bool inCover) { isInCover_ = inCover; }
 
+    // --- 撃破アドレナリン・キルストリーク・着弾ヒットマーカー（手触り強化） ---
+    void TriggerKillAdrenaline(bool isBoss = false);
+    void TriggerHitConfirm(bool isKill, bool isCritical);
+    float GetAdrenalineTimer() const { return adrenalineTimer_; }
+    int GetKillStreakCount() const { return killStreakCount_; }
+    float GetKillStreakTimer() const { return killStreakTimer_; }
+    float GetReticleHitTimer() const { return reticleHitTimer_; }
+    bool IsReticleHitKill() const { return reticleHitIsKill_; }
+    bool IsReticleHitCrit() const { return reticleHitIsCrit_; }
+
     // --- [F7] 自動デモプレイ（オートパイロット実演）制御インターフェース ---
     struct DemoControlState
     {
@@ -195,6 +214,9 @@ private:
     std::unique_ptr<Object3d> rightFootObject_;
     std::unique_ptr<Object3d> leftWingObject_;
     std::unique_ptr<Object3d> rightWingObject_;
+    std::unique_ptr<Object3d> backpackObject_;
+    std::unique_ptr<Object3d> armorVestObject_;
+    uint32_t gearTextureIndex_ = UINT32_MAX;
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };
     Vector3 drawPos_ = { 0.0f, 0.0f, 0.0f };
     std::unique_ptr<SphereCollider> collider_;
@@ -216,9 +238,12 @@ private:
     Vector3 lastFootstepWorldPos_ = { 0.0f, 0.0f, 0.0f };
     Vector4 currentBodyColor_ = { 1.0f, 1.0f, 1.0f, 1.0f };
 
-    // --- 体力 & 被弾ステート ---
+    // --- 体力 & 防弾アーマー & 被弾ステート ---
     float hp_ = kDefaultMaxHp;
     float maxHp_ = kDefaultMaxHp;
+    float armor_ = 0.0f;
+    float maxArmor_ = kDefaultMaxArmor;
+    float stimTimer_ = 0.0f;
     bool isDead_ = false;
     float invincibilityTimer_ = 0.0f;
     float hitFlashTimer_ = 0.0f;
@@ -281,6 +306,14 @@ private:
     int recoilSideSign_ = 1;
     bool isMoving_ = false;
     bool isInCover_ = false;
+
+    // --- 撃破アドレナリン・キルストリーク・レティクルヒットマーカー ---
+    float adrenalineTimer_ = 0.0f;
+    int killStreakCount_ = 0;
+    float killStreakTimer_ = 0.0f;
+    float reticleHitTimer_ = 0.0f;
+    bool reticleHitIsKill_ = false;
+    bool reticleHitIsCrit_ = false;
 
     // --- 死因レポート用 ---
     std::string causeOfDeath_ = "ENEMY GUNFIRE (7.62x39mm PS)";

@@ -698,6 +698,13 @@ void GamePlayScene::InitializeScene() {
   clearTransitionStarted_ = false;
   clearSlowMoTimer_ = kClearSlowMoDuration;
   isPlayerInExtractionZone_ = false;
+  isOnOptionalRelayPad_ = false;
+  optionalRelayExfilRequested_ = false;
+  combatAlertMusicTimer_ = 0.0f;
+  prevGoldDucksLooted_ = 0;
+  squadTacticsTimer_ = 0.0f;
+  squadRadioCalloutCooldown_ = 0.0f;
+  squadLeaderWasAlive_.clear();
   extractionTimer_ = kExtractionMaxTime;
   extractionUnlockBannerTimer_ = 0.0f;
   hitIndicatorTimer_ = 0.0f;
@@ -705,6 +712,7 @@ void GamePlayScene::InitializeScene() {
   goalRingTransform_.translate =
       GameConfig::Environment::kExtractionPadPosition;
 
+  RaidStats::GetInstance().LoadStash();
   RaidStats::GetInstance().LoadStageConfig();
 
   InitializeEnvironment();
@@ -712,6 +720,7 @@ void GamePlayScene::InitializeScene() {
   InitializeSprites();
   InitializeAudioAndParticles();
   InitializeObstacles();
+  AssignEnemySquads();
 
   // サブシステム初期化
   lootSystem_ = std::make_unique<LootSystem>();
@@ -774,7 +783,92 @@ void GamePlayScene::InitializeScene() {
   CollisionManager::GetInstance()->SetShowMeshWireframe(false);
 
   helicopterIntro_ = std::make_unique<HelicopterInsertionController>(this);
-  helicopterIntro_->Initialize();
+  // Stage 2 (MainRaid)
+  // 解放済みヘリポートからの前線降下（強襲ヘリ降下演出つき！）
+  Vector3 dropAnchorPos = {0.0f, 0.0f, 0.0f};
+  {
+    auto &stats = RaidStats::GetInstance();
+    if (stats.IsFreeExtractionStage() && stats.selectedForwardLZ >= 0 &&
+        !isAutoDemoPlay_) {
+      if (stats.CanDeployAtForwardLZ(stats.selectedForwardLZ) && player_) {
+        const Vector3 fwdPos = stats.GetStage2SpawnPosition();
+        dropAnchorPos = fwdPos;
+        player_->SetPosition(fwdPos);
+        demoLastPos_ = fwdPos;
+        demoProgressAnchorPos_ = fwdPos;
+        demoSmoothedAim_ = fwdPos + Vector3{0.0f, 0.70f, 8.0f};
+
+        // 降下直後の理不尽な即死リスキル防止：16m以内の敵を安全な外周へ退避
+        for (auto &enemy : enemies_) {
+          if (!enemy || enemy->IsDead())
+            continue;
+          const Vector3 ep = enemy->GetPosition();
+          const float dx = ep.x - fwdPos.x;
+          const float dz = ep.z - fwdPos.z;
+          const float d = std::sqrt(dx * dx + dz * dz);
+          if (d < 16.0f) {
+            const float nx = (d > 0.05f) ? (dx / d) : 0.0f;
+            const float nz = (d > 0.05f) ? (dz / d) : 1.0f;
+            const Vector3 pushed = {fwdPos.x + nx * 18.5f, 0.0f,
+                                    fwdPos.z + nz * 18.5f};
+            if (BaziruEngine::AI::NavMesh::GetInstance()->IsWalkable(pushed,
+                                                                     0.55f)) {
+              enemy->SetPosition(pushed);
+            }
+          }
+        }
+
+        // 降下通知フロートテキスト
+        char deployMsg[128];
+        std::snprintf(deployMsg, sizeof(deployMsg), "%s %s",
+                      reinterpret_cast<const char *>(u8"ヘリ降下:"),
+                      stats.GetForwardDeployLabel(stats.selectedForwardLZ));
+        floatingTexts_.push_back({fwdPos + Vector3{0.0f, 2.2f, 0.0f},
+                                  deployMsg,
+                                  {0.90f, 0.78f, 0.44f, 1.0f},
+                                  3.0f,
+                                  3.0f,
+                                  true});
+      } else {
+        stats.selectedForwardLZ = -1;
+      }
+    }
+    // Stage 2 (MainRaid) Fog of War: 降下開始地点の周囲を即時開示
+    if (stats.IsFreeExtractionStage() && player_) {
+      const Vector3 initPos = player_->GetPosition();
+      stats.RevealFogAround(initPos.x, initPos.z, 26.0f);
+
+      // スタッシュ所持金で購入した出撃前装備支給を適用
+      if (!isAutoDemoPlay_) {
+        int spent = 0;
+        if (stats.deployBuyArmor &&
+            stats.bankRub >= spent + RaidStats::kLoadoutArmorCost) {
+          spent += RaidStats::kLoadoutArmorCost;
+          player_->SetArmor(Player::kDefaultMaxArmor);
+        }
+        if (stats.deployBuyMeds &&
+            stats.bankRub >= spent + RaidStats::kLoadoutMedsCost) {
+          spent += RaidStats::kLoadoutMedsCost;
+          player_->AddMedkits(2);
+        }
+        if (stats.deployBuyAmmo &&
+            stats.bankRub >= spent + RaidStats::kLoadoutAmmoCost) {
+          spent += RaidStats::kLoadoutAmmoCost;
+          player_->AddReserveAmmo(60);
+        }
+        if (spent > 0) {
+          stats.bankRub = (std::max)(0, stats.bankRub - spent);
+          stats.fieldSupplySpentRub += spent;
+          stats.SaveStash();
+        }
+        stats.deployBuyArmor = false;
+        stats.deployBuyMeds = false;
+        stats.deployBuyAmmo = false;
+      }
+    }
+  }
+
+  helicopterIntro_->Initialize(dropAnchorPos);
   isGameIntroActive_ = true;
 
   deathSequenceController_ = std::make_unique<GameOverSequenceController>(this);
@@ -793,6 +887,14 @@ void GamePlayScene::SyncStageObjectsForCamera(float targetDeltaTime,
     extractionPadObject_->Update();
   if (extractionSignalFlareObject_)
     extractionSignalFlareObject_->Update();
+  for (auto &pad : extraExtractionPads_) {
+    if (pad)
+      pad->Update();
+  }
+  for (auto &flare : extraExtractionFlares_) {
+    if (flare)
+      flare->Update();
+  }
   for (auto &enemy : enemies_) {
     if (enemy)
       enemy->SyncCameraTransforms();
@@ -828,6 +930,16 @@ void GamePlayScene::InitializeEnvironment() {
   sphere_ = std::make_unique<Sphere>();
   sphere_->Initialize(directXCom, object3dCom, materialManager, light, camera_);
 
+  const auto &extractionPoints =
+      RaidStats::GetInstance().stageConfig.extractionPoints;
+  const Vector3 primaryPadPos =
+      !extractionPoints.empty()
+          ? extractionPoints[0].position
+          : GameConfig::Environment::kExtractionPadPosition;
+  goalRingTransform_.translate = primaryPadPos;
+  extraExtractionPads_.clear();
+  extraExtractionFlares_.clear();
+
   // 立体脱出ヘリパッド (extraction_pad.obj + extraction_pad.png)
   {
     Object3d::ModelData padModel =
@@ -838,17 +950,24 @@ void GamePlayScene::InitializeEnvironment() {
     padModel.material.textureIndex = extractionPadTextureIndex_;
     padModel.boundingRadius = kEnvInit.padBoundingRadius;
 
-    extractionPadObject_ = std::make_unique<Object3d>();
-    extractionPadObject_->Initialize(object3dCom, padModel);
-    extractionPadObject_->SetCamera(camera_);
-    extractionPadObject_->SetTranslate(
-        GameConfig::Environment::kExtractionPadPosition);
-    extractionPadObject_->SetScale({1.0f, 1.0f, 1.0f});
-    extractionPadObject_->SetRotate({0.0f, 0.0f, 0.0f});
-    extractionPadObject_->SetEnableLighting(false);
-    extractionPadObject_->SetReflectionFactor(0.0f);
-    extractionPadObject_->SetAllowWireframeOverlay(false);
-    extractionPadObject_->Update();
+    auto makePad = [&](const Vector3 &padPos) {
+      auto pad = std::make_unique<Object3d>();
+      pad->Initialize(object3dCom, padModel);
+      pad->SetCamera(camera_);
+      pad->SetTranslate(padPos);
+      pad->SetScale({1.0f, 1.0f, 1.0f});
+      pad->SetRotate({0.0f, 0.0f, 0.0f});
+      pad->SetEnableLighting(false);
+      pad->SetReflectionFactor(0.0f);
+      pad->SetAllowWireframeOverlay(false);
+      pad->Update();
+      return pad;
+    };
+
+    extractionPadObject_ = makePad(primaryPadPos);
+    for (size_t i = 1; i < extractionPoints.size(); ++i) {
+      extraExtractionPads_.push_back(makePad(extractionPoints[i].position));
+    }
   }
 
   // 立体脱出地点シグナル・発煙筒スモーク缶（Green Smoke Flare Canister）
@@ -859,16 +978,21 @@ void GamePlayScene::InitializeEnvironment() {
     flareModel.material.textureIndex =
         TextureManager::GetInstance()->Load("Resources/container_military.png");
 
-    extractionSignalFlareObject_ = std::make_unique<Object3d>();
-    extractionSignalFlareObject_->Initialize(object3dCom, flareModel);
-    extractionSignalFlareObject_->SetCamera(camera_);
-    extractionSignalFlareObject_->SetTranslate(
-        GameConfig::Environment::kExtractionPadPosition +
-        GamePlayLevelLayout::kFlarePadOffset);
-    extractionSignalFlareObject_->SetScale({1.0f, 1.0f, 1.0f});
-    extractionSignalFlareObject_->SetRotate(
-        GamePlayLevelLayout::kFlarePadRotation);
-    extractionSignalFlareObject_->Update();
+    auto makeFlare = [&](const Vector3 &padPos) {
+      auto flare = std::make_unique<Object3d>();
+      flare->Initialize(object3dCom, flareModel);
+      flare->SetCamera(camera_);
+      flare->SetTranslate(padPos + GamePlayLevelLayout::kFlarePadOffset);
+      flare->SetScale({1.0f, 1.0f, 1.0f});
+      flare->SetRotate(GamePlayLevelLayout::kFlarePadRotation);
+      flare->Update();
+      return flare;
+    };
+
+    extractionSignalFlareObject_ = makeFlare(primaryPadPos);
+    for (size_t i = 1; i < extractionPoints.size(); ++i) {
+      extraExtractionFlares_.push_back(makeFlare(extractionPoints[i].position));
+    }
   }
 
   isGameCleared_ = false;
@@ -1108,6 +1232,10 @@ void GamePlayScene::InitializeAudioAndParticles() {
 }
 
 void GamePlayScene::Finalize() {
+  // Stage 2 の歩いたマップ開示記録(Fog of War)を死亡・途中離脱でも永続保存
+  if (RaidStats::GetInstance().IsFreeExtractionStage()) {
+    RaidStats::GetInstance().SaveStash();
+  }
   if (helicopterIntro_) {
     helicopterIntro_->Finalize();
     helicopterIntro_.reset();
@@ -1133,6 +1261,8 @@ void GamePlayScene::Finalize() {
   }
   extractionPadObject_.reset();
   extractionSignalFlareObject_.reset();
+  extraExtractionPads_.clear();
+  extraExtractionFlares_.clear();
 
   hud_.reset();
   lootSystem_.reset();
@@ -1160,6 +1290,7 @@ void GamePlayScene::Finalize() {
       obs->Finalize();
   }
   obstacles_.clear();
+  Obstacle::ClearSharedMasters();
   for (auto &t : targets_) {
     if (t)
       t->Finalize();
@@ -1697,10 +1828,94 @@ bool GamePlayScene::ComputePlayerCoverState(const Vector3 &playerPos) const {
   return false;
 }
 
+void GamePlayScene::AssignEnemySquads() {
+  // 空間クラスタリングで近接配置の敵を「軍隊の分隊（Squad）」へ自動編成し、
+  // 各分隊の最高階級者を「★ 分隊長（Squad Leader）」に任命する
+  const size_t n = enemies_.size();
+  squadLeaderWasAlive_.clear();
+  if (n == 0)
+    return;
+
+  std::vector<int> assigned(n, -1);
+  constexpr float kClusterRadius = 26.0f;
+  constexpr float kClusterRadiusSq = kClusterRadius * kClusterRadius;
+
+  auto roleRank = [](Enemy::TacticalRole r) -> int {
+    switch (r) {
+    case Enemy::TacticalRole::Warden:
+      return 70;
+    case Enemy::TacticalRole::MidBoss:
+      return 60;
+    case Enemy::TacticalRole::Overwatch:
+      return 50;
+    case Enemy::TacticalRole::Garrison:
+      return 40;
+    case Enemy::TacticalRole::Flanker:
+      return 30;
+    case Enemy::TacticalRole::Patrol:
+      return 20;
+    default:
+      return 10;
+    }
+  };
+
+  int nextSquadId = 0;
+  for (size_t i = 0; i < n; ++i) {
+    if (!enemies_[i] || assigned[i] >= 0)
+      continue;
+    const int sqId = nextSquadId++;
+    std::vector<size_t> members;
+    std::vector<size_t> queue;
+    assigned[i] = sqId;
+    queue.push_back(i);
+    size_t head = 0;
+    while (head < queue.size()) {
+      const size_t cur = queue[head++];
+      members.push_back(cur);
+      if (members.size() >= 6)
+        break; // 1分隊は最大6名の戦術小隊に保つ
+      const Vector3 cPos = enemies_[cur]->GetPosition();
+      for (size_t j = 0; j < n; ++j) {
+        if (!enemies_[j] || assigned[j] >= 0)
+          continue;
+        const Vector3 jPos = enemies_[j]->GetPosition();
+        const float dx = jPos.x - cPos.x;
+        const float dz = jPos.z - cPos.z;
+        if (dx * dx + dz * dz <= kClusterRadiusSq) {
+          assigned[j] = sqId;
+          queue.push_back(j);
+          if (members.size() + (queue.size() - head) >= 6)
+            break;
+        }
+      }
+    }
+
+    size_t leaderIdx = members[0];
+    int bestRank = -1;
+    for (size_t idx : members) {
+      const int rk = roleRank(enemies_[idx]->GetTacticalRole());
+      if (rk > bestRank) {
+        bestRank = rk;
+        leaderIdx = idx;
+      }
+    }
+    const bool hasLeader = (members.size() >= 2);
+    for (size_t idx : members) {
+      enemies_[idx]->SetSquadInfo(sqId, hasLeader && (idx == leaderIdx));
+    }
+    squadLeaderWasAlive_.push_back(hasLeader);
+  }
+}
+
 void GamePlayScene::UpdateEnemiesAndSquadTactics(float deltaTime,
                                                  WindowAPI *windowAPI,
                                                  const Vector3 *target,
                                                  bool isPlayerInCover) {
+  if (squadRadioCalloutCooldown_ > 0.0f) {
+    squadRadioCalloutCooldown_ =
+        (std::max)(0.0f, squadRadioCalloutCooldown_ - deltaTime);
+  }
+
   // 全敵AIの更新 ＆ 索敵ステート変化無線チャープ
   for (auto &enemy : enemies_) {
     if (!enemy)
@@ -1728,37 +1943,172 @@ void GamePlayScene::UpdateEnemiesAndSquadTactics(float deltaTime,
     prevEnemyAIStates_[enemy.get()] = curState;
   }
 
-  // 局所分隊無線リンク ＆ 銃声索敵伝播（看守長は完全独立）
+  // =========================================================================
+  // 軍隊・分隊戦術コーディネーター (Military Squad Tactical Coordinator)
+  // 1) 分隊長撃破時の「統率崩壊」  2) 分隊無線リンク＆包囲コール
+  // 3) 制圧射撃＋左右挟撃ピンサー機動  4) リロード/回復の隙を突く一斉突撃
+  // =========================================================================
   if (player_ && !player_->IsDead()) {
     const Vector3 pPos = player_->GetPosition();
     const float alertRadSq = GameConfig::Math::Square(kAiCfg.squadAlertRadius);
     const float noiseRadSq = GameConfig::Math::Square(kAiCfg.squadNoiseRadius);
 
+    // 1. 分隊長撃破検知 ->
+    // 同一分隊の残存兵全員に5.5秒間の「統率崩壊(Broken)」発動！
+    for (int sqId = 0; sqId < static_cast<int>(squadLeaderWasAlive_.size());
+         ++sqId) {
+      if (!squadLeaderWasAlive_[sqId])
+        continue;
+      bool leaderAliveNow = false;
+      int aliveMembers = 0;
+      for (const auto &e : enemies_) {
+        if (!e || e->GetSquadId() != sqId)
+          continue;
+        if (e->IsSquadLeader() && !e->IsDead()) {
+          leaderAliveNow = true;
+        }
+        if (!e->IsDead())
+          ++aliveMembers;
+      }
+      if (!leaderAliveNow) {
+        squadLeaderWasAlive_[sqId] = false;
+        if (aliveMembers > 0) {
+          for (auto &e : enemies_) {
+            if (e && !e->IsDead() && e->GetSquadId() == sqId) {
+              e->ApplySquadBroken(5.5f);
+            }
+          }
+          player_->AddLootValue(5000);
+        }
+      }
+    }
+
+    // 2.
+    // 分隊無線リンク伝播（同一分隊は最大42mまで即時交戦共有＋無線可視化ライン）
     for (size_t i = 0; i < enemies_.size(); ++i) {
       Enemy *chaser = enemies_[i].get();
       if (!chaser || chaser->IsDead() ||
-          chaser->GetAIState() != Enemy::AIState::Chase ||
-          chaser->GetTacticalRole() == Enemy::TacticalRole::Warden)
+          chaser->GetAIState() != Enemy::AIState::Chase)
         continue;
 
       const Vector3 cPos = chaser->GetPosition();
+      const int cSquad = chaser->GetSquadId();
+
       for (size_t j = 0; j < enemies_.size(); ++j) {
         if (i == j)
           continue;
         Enemy *ally = enemies_[j].get();
         if (!ally || ally->IsDead() ||
-            ally->GetAIState() == Enemy::AIState::Chase ||
-            ally->GetTacticalRole() == Enemy::TacticalRole::Warden)
+            ally->GetAIState() == Enemy::AIState::Chase)
           continue;
 
-        const float dx = ally->GetPosition().x - cPos.x;
-        const float dz = ally->GetPosition().z - cPos.z;
+        const Vector3 aPos = ally->GetPosition();
+        const float dx = aPos.x - cPos.x;
+        const float dz = aPos.z - cPos.z;
         const float distSq = dx * dx + dz * dz;
-        if (distSq <= alertRadSq)
+        const bool sameSquad = (cSquad >= 0 && ally->GetSquadId() == cSquad);
+        const float sqRadioSq = sameSquad ? (42.0f * 42.0f) : alertRadSq;
+
+        if (distSq <= sqRadioSq) {
           ally->AlertEnemy(pPos);
-        else if (distSq <= noiseRadSq &&
-                 ally->GetAIState() == Enemy::AIState::Patrol)
+          ally->TriggerRadioLink(cPos);
+        } else if (distSq <= noiseRadSq &&
+                   ally->GetAIState() == Enemy::AIState::Patrol) {
           ally->HearNoise(pPos);
+        }
+      }
+    }
+
+    // 3.
+    // 分隊フォーメーション＆役割割り当て（0.35秒ごとに全交戦分隊へ戦術命令を発令）
+    squadTacticsTimer_ -= deltaTime;
+    if (squadTacticsTimer_ <= 0.0f) {
+      squadTacticsTimer_ = 0.35f;
+      const bool playerVulnerable =
+          player_->IsReloading() || player_->IsHealing();
+      const int maxSquads =
+          (std::max)(1, static_cast<int>(squadLeaderWasAlive_.size()));
+
+      for (int sqId = 0; sqId < maxSquads; ++sqId) {
+        std::vector<Enemy *> engaged;
+        Vector3 centroid{0.0f, 0.0f, 0.0f};
+        for (auto &ePtr : enemies_) {
+          Enemy *e = ePtr.get();
+          if (!e || e->IsDead() || e->GetSquadId() != sqId)
+            continue;
+          if (e->GetAIState() == Enemy::AIState::Chase) {
+            engaged.push_back(e);
+            centroid.x += e->GetPosition().x;
+            centroid.z += e->GetPosition().z;
+          }
+        }
+        if (engaged.size() < 2) {
+          if (engaged.size() == 1 && !engaged[0]->IsSquadBroken()) {
+            engaged[0]->SetSquadOrder(Enemy::SquadOrder::None, pPos);
+          }
+          continue;
+        }
+
+        centroid.x /= static_cast<float>(engaged.size());
+        centroid.z /= static_cast<float>(engaged.size());
+        Vector3 toP = {pPos.x - centroid.x, 0.0f, pPos.z - centroid.z};
+        const float toPLen =
+            (std::max)(0.01f, std::sqrt(toP.x * toP.x + toP.z * toP.z));
+        const Vector3 fwd = {toP.x / toPLen, 0.0f, toP.z / toPLen};
+        const Vector3 right = {fwd.z, 0.0f, -fwd.x};
+
+        // プレイヤーがリロード／回復中なら一斉突撃（Advance）で圧を掛ける
+        if (playerVulnerable) {
+          for (Enemy *e : engaged) {
+            if (e->IsSquadBroken())
+              continue;
+            const auto r = e->GetTacticalRole();
+            if (r == Enemy::TacticalRole::Overwatch) {
+              e->SetSquadOrder(Enemy::SquadOrder::Suppress, pPos);
+            } else {
+              e->SetSquadOrder(Enemy::SquadOrder::Advance, pPos);
+            }
+          }
+          continue;
+        }
+
+        // 通常交戦時：制圧射撃班（Suppress）が正面から釘付けにし、
+        // 残りの機動兵が左右交互（FlankLeft /
+        // FlankRight）へ大きく展開して挟撃！
+        int suppressCount = 0;
+        const int maxSuppress = (engaged.size() >= 4) ? 2 : 1;
+        int flankToggle = 0;
+        for (Enemy *e : engaged) {
+          if (e->IsSquadBroken())
+            continue;
+          const auto r = e->GetTacticalRole();
+          const bool preferSuppress =
+              (r == Enemy::TacticalRole::Overwatch ||
+               r == Enemy::TacticalRole::Warden ||
+               r == Enemy::TacticalRole::MidBoss || e->IsSquadLeader());
+          if (preferSuppress && suppressCount < maxSuppress) {
+            e->SetSquadOrder(Enemy::SquadOrder::Suppress, pPos);
+            ++suppressCount;
+          }
+        }
+        for (Enemy *e : engaged) {
+          if (e->IsSquadBroken() ||
+              e->GetSquadOrder() == Enemy::SquadOrder::Suppress)
+            continue;
+          if (suppressCount < maxSuppress) {
+            e->SetSquadOrder(Enemy::SquadOrder::Suppress, pPos);
+            ++suppressCount;
+            continue;
+          }
+          const bool goLeft = ((flankToggle++ & 1) == 0);
+          const float sideSign = goLeft ? -1.0f : 1.0f;
+          const Vector3 flankGoal = {
+              pPos.x + right.x * (sideSign * 9.5f) - fwd.x * 1.5f, 0.0f,
+              pPos.z + right.z * (sideSign * 9.5f) - fwd.z * 1.5f};
+          e->SetSquadOrder(goLeft ? Enemy::SquadOrder::FlankLeft
+                                  : Enemy::SquadOrder::FlankRight,
+                           flankGoal);
+        }
       }
     }
   }
@@ -2823,6 +3173,32 @@ void GamePlayScene::Update() {
 
   // 軍用ヘリ急襲・ファストロープ降下演出中
   if (helicopterIntro_ && helicopterIntro_->IsActive()) {
+    // [TEMP SCREENSHOT TOUR 2] Capture Assault Helicopter Insertion!
+    char tourEnvH[16]{};
+    if (GetEnvironmentVariableA("DUCKOV_SCREENSHOT_TOUR", tourEnvH,
+                                sizeof(tourEnvH)) > 0 &&
+        tourEnvH[0] == '2') {
+      static float sHeliT = 0.0f;
+      static int sHeliStep = 0;
+      auto writeTour = [](const char *tag) {
+        HANDLE h =
+            CreateFileA("tour_state.txt", GENERIC_WRITE, FILE_SHARE_READ,
+                        nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h != INVALID_HANDLE_VALUE) {
+          DWORD nw = 0;
+          WriteFile(h, tag, (DWORD)strlen(tag), &nw, nullptr);
+          CloseHandle(h);
+        }
+      };
+      sHeliT += realDeltaTime;
+      if (sHeliStep == 0 && sHeliT >= 1.2f) {
+        sHeliStep = 1;
+        writeTour("10a_heli_drop");
+      } else if (sHeliStep == 1 && sHeliT >= 2.6f) {
+        sHeliStep = 2;
+        writeTour("10b_heli_drop");
+      }
+    }
     bgmLoop_.Update("Resources/Audio/BGM_Raid_Tension.wav",
                     kCineCfg.bgmTensionPeriod, kCineCfg.bgmIntroVol,
                     realDeltaTime);
@@ -2858,27 +3234,83 @@ void GamePlayScene::Update() {
   if (hitIndicatorTimer_ > 0.0f)
     hitIndicatorTimer_ = (std::max)(0.0f, hitIndicatorTimer_ - realDeltaTime);
 
-  // レイド戦術BGM ＆ M18シグナル発煙筒の空間燃焼音ループ更新
+  // レイド戦術BGM（緩：隠密探索 Tension ⇔ 急：交戦・ボス・脱出防衛 Alert）＆
+  // 黄金アヒル警報
   if (clearTransitionStarted_) {
     bgmLoop_.Stop();
     flareHissLoop_.Stop();
   } else {
-    const float bgmVol = isGameCleared_
-                             ? kCineCfg.bgmClearVol
-                             : (allTargetsDestroyed_ ? kCineCfg.bgmAlertVol
-                                                     : kCineCfg.bgmNormalVol);
-    bgmLoop_.Update(allTargetsDestroyed_
-                        ? "Resources/Audio/BGM_Raid_Alert.wav"
-                        : "Resources/Audio/BGM_Raid_Tension.wav",
-                    allTargetsDestroyed_ ? kCineCfg.bgmAlertPeriod
-                                         : kCineCfg.bgmTensionPeriod,
+    bool isHighTension = allTargetsDestroyed_;
+    if (RaidStats::GetInstance().IsFreeExtractionStage() && player_ &&
+        !player_->IsDead()) {
+      const Vector3 pPosNow = player_->GetPosition();
+      // 黄金アヒル像取得時：周囲48mの敵が警戒態勢へ移行
+      const int curGold = RaidStats::GetInstance().lootedGoldDucks;
+      if (curGold > prevGoldDucksLooted_) {
+        prevGoldDucksLooted_ = curGold;
+        combatAlertMusicTimer_ = 10.0f;
+        TriggerCameraShake(0.18f, 0.20f);
+        for (auto &enemy : enemies_) {
+          if (!enemy || enemy->IsDead())
+            continue;
+          const Vector3 ep = enemy->GetPosition();
+          const float dx = ep.x - pPosNow.x, dz = ep.z - pPosNow.z;
+          if (dx * dx + dz * dz <= 48.0f * 48.0f) {
+            enemy->HearNoise(pPosNow);
+          }
+        }
+      }
+
+      int chasingCount = 0;
+      bool bossEngaged = false;
+      for (const auto &enemy : enemies_) {
+        if (!enemy || enemy->IsDead())
+          continue;
+        if (enemy->GetAIState() == Enemy::AIState::Chase) {
+          ++chasingCount;
+          const auto r = enemy->GetTacticalRole();
+          if (r == Enemy::TacticalRole::MidBoss ||
+              r == Enemy::TacticalRole::Warden) {
+            const Vector3 ep = enemy->GetPosition();
+            const float dx = ep.x - pPosNow.x, dz = ep.z - pPosNow.z;
+            if (dx * dx + dz * dz <= 36.0f * 36.0f) {
+              bossEngaged = true;
+            }
+          }
+        }
+      }
+      if (isPlayerInExtractionZone_ || bossEngaged || chasingCount >= 2 ||
+          player_->GetKillStreakCount() >= 2) {
+        combatAlertMusicTimer_ = 4.2f;
+      } else if (combatAlertMusicTimer_ > 0.0f) {
+        combatAlertMusicTimer_ =
+            (std::max)(0.0f, combatAlertMusicTimer_ - realDeltaTime);
+      }
+      if (combatAlertMusicTimer_ > 0.0f) {
+        isHighTension = true;
+      }
+    }
+
+    const float bgmVol =
+        isGameCleared_
+            ? kCineCfg.bgmClearVol
+            : (isHighTension ? kCineCfg.bgmAlertVol : kCineCfg.bgmNormalVol);
+    bgmLoop_.Update(isHighTension ? "Resources/Audio/BGM_Raid_Alert.wav"
+                                  : "Resources/Audio/BGM_Raid_Tension.wav",
+                    isHighTension ? kCineCfg.bgmAlertPeriod
+                                  : kCineCfg.bgmTensionPeriod,
                     bgmVol, realDeltaTime);
 
     if (player_) {
+      const Vector3 curPlayerPos = player_->GetPosition();
+      if (!player_->IsDead() &&
+          RaidStats::GetInstance().IsFreeExtractionStage()) {
+        RaidStats::GetInstance().RevealFogAround(curPlayerPos.x, curPlayerPos.z,
+                                                 26.0f);
+      }
       const float flareAtten = TacticalAudio::ComputeAttenuation(
           goalRingTransform_.translate + kCineCfg.flareAudioOffset,
-          player_->GetPosition(), kCineCfg.flareAudioMinDist,
-          kCineCfg.flareAudioMaxDist);
+          curPlayerPos, kCineCfg.flareAudioMinDist, kCineCfg.flareAudioMaxDist);
       flareHissLoop_.Update(
           "Resources/Audio/SE_Flare_Hiss_Loop.wav", kCineCfg.flareAudioPeriod,
           kCineCfg.flareAudioBaseVol * flareAtten, realDeltaTime);
@@ -2983,6 +3415,241 @@ void GamePlayScene::Update() {
 
   UpdateSprites(deltaTime);
   UpdateDebugInput();
+
+  // [TEMP SCREENSHOT TOUR 2] Capture 6 Enemy Classes + Warden Boss + Fence OBB
+  // Laser Sync + Gunfire
+  {
+    char tourEnv[16]{};
+    if (GetEnvironmentVariableA("DUCKOV_SCREENSHOT_TOUR", tourEnv,
+                                sizeof(tourEnv)) > 0 &&
+        tourEnv[0] == '2' && player_) {
+      static float sTourT = 0.0f;
+      static int sStage = 0;
+      auto writeTour = [](const char *tag) {
+        HANDLE h =
+            CreateFileA("tour_state.txt", GENERIC_WRITE, FILE_SHARE_READ,
+                        nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h != INVALID_HANDLE_VALUE) {
+          DWORD nw = 0;
+          WriteFile(h, tag, (DWORD)strlen(tag), &nw, nullptr);
+          CloseHandle(h);
+        }
+      };
+      player_->SetArmor(50.0f);
+      sTourT += realDeltaTime;
+      Player::DemoControlState ctrl{};
+      ctrl.active = true;
+      if (sTourT < 2.2f) {
+        // 11: Flanker (Fast Helmet + Glowing Orange Goggles) at (-22.0, 11.5)
+        if (sStage < 1) {
+          sStage = 1;
+          player_->SetPosition({-18.0f, 0.0f, 6.2f});
+        }
+        ctrl.aimWorldPoint = {-22.0f, 0.75f, 11.5f};
+        player_->SetDemoControl(ctrl);
+        if (sStage < 2 && sTourT >= 1.0f) {
+          sStage = 2;
+          writeTour("11_class_flanker");
+        }
+      } else if (sTourT < 4.5f) {
+        // 12: Overwatch Sniper (Boonie Hat + Scope) at (11.0, 135.0) & Patrol
+        // at (-2.0, 134.0)
+        if (sStage < 3) {
+          sStage = 3;
+          player_->SetPosition({7.5f, 0.0f, 129.0f});
+        }
+        ctrl.aimWorldPoint = {11.0f, 0.75f, 135.0f};
+        player_->SetDemoControl(ctrl);
+        if (sStage < 4 && sTourT >= 3.3f) {
+          sStage = 4;
+          writeTour("12_class_overwatch");
+        }
+      } else if (sTourT < 7.0f) {
+        // 13: Warden BOSS (Altyn Heavy Helmet + Glowing Red Visor) at (0.0,
+        // 191.5)
+        if (sStage < 5) {
+          sStage = 5;
+          player_->SetPosition({0.0f, 0.0f, 184.5f});
+        }
+        ctrl.aimWorldPoint = {0.0f, 0.75f, 191.5f};
+        ctrl.fireHeld = (sTourT >= 5.5f && sTourT <= 6.1f);
+        player_->SetDemoControl(ctrl);
+        if (sStage < 6 && sTourT >= 5.7f) {
+          sStage = 6;
+          writeTour("13_class_warden_boss");
+        }
+      } else if (sTourT < 9.2f) {
+        // 14a: Riverbank Fence OBB Laser Hit (red dot flush on angled fence
+        // surface!)
+        if (sStage < 7) {
+          sStage = 7;
+          player_->SetPosition({-9.5f, 0.0f, 19.2f});
+        }
+        ctrl.aimWorldPoint = {-10.0f, 0.75f, 26.5f};
+        player_->SetDemoControl(ctrl);
+        if (sStage < 8 && sTourT >= 8.0f) {
+          sStage = 8;
+          writeTour("14a_laser_obb_hit");
+        }
+      } else if (sTourT < 11.4f) {
+        // 14b: Bridge Opening Laser Pass-Through (zero phantom AABB blocking!)
+        if (sStage < 9) {
+          sStage = 9;
+          player_->SetPosition({-13.8f, 0.0f, 20.0f});
+        }
+        ctrl.aimWorldPoint = {-14.0f, 0.75f, 34.0f};
+        player_->SetDemoControl(ctrl);
+        if (sStage < 10 && sTourT >= 10.2f) {
+          sStage = 10;
+          writeTour("14b_laser_obb_gap");
+        }
+      } else if (sTourT < 13.8f) {
+        // 15: Live Gunfire + Muzzle Flash + Sparks hitting supply crate at
+        // South Hub!
+        if (sStage < 11) {
+          sStage = 11;
+          player_->SetPosition({0.0f, 0.0f, 0.0f});
+        }
+        ctrl.aimWorldPoint = {-4.5f, 0.75f, 2.5f};
+        ctrl.fireHeld = (sTourT >= 12.2f && sTourT <= 13.2f);
+        player_->SetDemoControl(ctrl);
+        if (sStage < 12 && sTourT >= 12.4f) {
+          sStage = 12;
+          writeTour("15_action_fire");
+        }
+      } else if (sStage < 13) {
+        sStage = 13;
+        writeTour("99_done");
+        PostQuitMessage(0);
+      }
+    }
+  }
+
+  // [TEMP SCREENSHOT TOUR] env-gated choreography for slides (reverted right
+  // after capture)
+  {
+    char tourEnv[16]{};
+    if (GetEnvironmentVariableA("DUCKOV_SCREENSHOT_TOUR", tourEnv,
+                                sizeof(tourEnv)) > 0 &&
+        tourEnv[0] == '1') {
+      static float sTourHeliT = 0.0f;
+      static float sTourPostT = 0.0f;
+      static int sTourStage = 0;
+      auto writeTourState = [](const char *tag) {
+        HANDLE h =
+            CreateFileA("tour_state.txt", GENERIC_WRITE, FILE_SHARE_READ,
+                        nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h != INVALID_HANDLE_VALUE) {
+          DWORD nw = 0;
+          WriteFile(h, tag, (DWORD)strlen(tag), &nw, nullptr);
+          CloseHandle(h);
+        }
+      };
+      if (player_) {
+        player_->SetArmor(50.0f);
+      }
+      if (helicopterIntro_ && helicopterIntro_->IsActive()) {
+        sTourHeliT += realDeltaTime;
+        if (sTourStage == 0 && sTourHeliT >= 1.8f) {
+          sTourStage = 1;
+          writeTourState("03a_heli_insert");
+        } else if (sTourStage == 1 && sTourHeliT >= 3.2f) {
+          sTourStage = 2;
+          writeTourState("03b_heli_insert");
+        }
+      } else if (player_) {
+        sTourPostT += realDeltaTime;
+        Player::DemoControlState ctrl{};
+        ctrl.active = true;
+        if (sTourPostT < 1.8f) {
+          // 04: Spawn with Armor Vest + Upper-Back Backpack + Matte HUD
+          ctrl.aimWorldPoint = {7.5f, 0.75f, 6.0f};
+          player_->SetDemoControl(ctrl);
+          if (sTourStage < 3 && sTourPostT >= 0.7f) {
+            sTourStage = 3;
+            writeTourState("04_spawn_armor_hud");
+          }
+        } else if (sTourPostT < 4.2f) {
+          // 05: Forest 2-Pass Tree Occlusion Fade (behind tall pine -12.5,1.8
+          // and birch -12.4,-2.3)
+          if (sTourStage < 4) {
+            sTourStage = 4;
+            player_->SetPosition({-12.5f, 0.0f, 5.0f});
+          }
+          ctrl.aimWorldPoint = {-7.0f, 0.75f, 10.5f};
+          player_->SetDemoControl(ctrl);
+          if (sTourStage < 5 && sTourPostT >= 3.0f) {
+            sTourStage = 5;
+            writeTourState("05_tree_fade_2pass");
+          }
+        } else if (sTourPostT < 6.8f) {
+          // 06a: SouthHub Rookies Combat (helmets/caps + backpack + green laser
+          // + gunfire)
+          if (sTourStage < 6) {
+            sTourStage = 6;
+            player_->SetPosition({1.5f, 0.0f, 7.2f});
+          }
+          ctrl.aimWorldPoint = {-4.2f, 0.75f, 14.5f};
+          ctrl.fireHeld = (sTourPostT >= 5.3f && sTourPostT <= 5.8f);
+          player_->SetDemoControl(ctrl);
+          if (sTourStage < 7 && sTourPostT >= 5.5f) {
+            sTourStage = 7;
+            writeTourState("06a_combat_rookies");
+          }
+        } else if (sTourPostT < 9.5f) {
+          // 06b: Northern Checkpoint MidBoss (Red Beret) + Garrison (Steel
+          // Helmet) Squad Combat
+          if (sTourStage < 8) {
+            sTourStage = 8;
+            player_->SetPosition({1.8f, 0.0f, 57.5f});
+          }
+          ctrl.aimWorldPoint = {1.0f, 0.75f, 64.5f};
+          ctrl.fireHeld = (sTourPostT >= 8.0f && sTourPostT <= 8.6f);
+          player_->SetDemoControl(ctrl);
+          if (sTourStage < 9 && sTourPostT >= 8.2f) {
+            sTourStage = 9;
+            writeTourState("06b_combat_midboss");
+          }
+        } else if (sTourPostT < 11.8f) {
+          // 07: Riverbank Fence OBB + Laser Hit Sync
+          if (sTourStage < 10) {
+            sTourStage = 10;
+            player_->SetPosition({-1.5f, 0.0f, 19.6f});
+          }
+          ctrl.aimWorldPoint = {1.2f, 0.75f, 24.1f};
+          player_->SetDemoControl(ctrl);
+          if (sTourStage < 11 && sTourPostT >= 10.6f) {
+            sTourStage = 11;
+            writeTourState("07_fence_obb_laser");
+          }
+        } else if (sTourPostT < 14.0f) {
+          // 08: In-Game Tactical Map with Fog of War
+          isFullMapOpen_ = true;
+          if (sTourStage < 12 && sTourPostT >= 12.6f) {
+            sTourStage = 12;
+            writeTourState("08_ingame_map_fog");
+          }
+        } else if (sTourPostT < 16.8f) {
+          // 09: Central Relay LZ 5s Extraction Defense
+          isFullMapOpen_ = false;
+          if (sTourStage < 13) {
+            sTourStage = 13;
+            player_->SetPosition({0.0f, 0.0f, 54.0f});
+          }
+          ctrl.aimWorldPoint = {0.0f, 0.75f, 63.0f};
+          player_->SetDemoControl(ctrl);
+          if (sTourStage < 14 && sTourPostT >= 15.5f) {
+            sTourStage = 14;
+            writeTourState("09_lz_extract");
+          }
+        } else if (sTourStage < 15) {
+          sTourStage = 15;
+          writeTourState("99_done");
+          PostQuitMessage(0);
+        }
+      }
+    }
+  }
   if (!isGameCleared_) {
     UpdateAutoDemoPlay(realDeltaTime);
     UpdateCharacters(deltaTime);
@@ -3227,10 +3894,15 @@ void GamePlayScene::InitializeObstacles() {
           targets_.push_back(std::move(target));
           continue;
         }
-        if (type == "River" ||
-            ContainsAny(name, {"River", "river", "Water", "water"}))
+        if ((type == "River" ||
+             ContainsAny(name, {"River", "river", "Water", "water"})) &&
+            modelFile.find("pond_") == std::string::npos &&
+            modelFile.find("creek_") == std::string::npos)
           continue;
         if (modelFile == "plane.obj" || ContainsAny(name, {"Ground", "Plane"}))
+          continue;
+        if (modelFile == "signpost.obj" &&
+            !RaidStats::GetInstance().stageConfig.TutorialSigns)
           continue;
 
         auto obs = std::make_unique<Obstacle>();
@@ -3268,10 +3940,44 @@ void GamePlayScene::InitializeObstacles() {
 
   const auto &cfg = RaidStats::GetInstance().stageConfig;
 
-  // 全障害物・川・橋コライダー登録完了後、非矩形マルチウイング全域のNavMeshをベイク
+  // 広域ステージ(Stage
+  // 2)では外周境界フェンスを一時的に無効化＆橋X座標にグリッド整列し、NavMeshベイクを約6倍高速化
+  const ULONGLONG navStartMs = GetTickCount64();
+  std::vector<BoxCollider *> disabledPerimCols;
+  if (!cfg.TutorialSigns) {
+    for (auto &obs : obstacles_) {
+      if (!obs)
+        continue;
+      if (obs->GetModelFilename().find("fence") == std::string::npos)
+        continue;
+      const Vector3 p = obs->GetPosition();
+      if (std::abs(p.x) > 110.0f || p.z < -30.0f || p.z > 218.0f) {
+        if (auto *col = obs->GetCollider(); col && col->IsEnabled()) {
+          col->SetIsEnabled(false);
+          disabledPerimCols.push_back(col);
+        }
+      }
+    }
+  }
+
+  const float navMinX = cfg.TutorialSigns ? cfg.arenaMin.x : -130.0f;
+  const float navMaxX = cfg.TutorialSigns ? cfg.arenaMax.x : 130.0f;
   BaziruEngine::AI::NavMesh::GetInstance()->BuildGrid(
-      cfg.arenaMin.x, cfg.arenaMax.x, cfg.arenaMin.z, cfg.arenaMax.z,
-      cfg.navCellSize, kNavMeshGrid.agentRadius);
+      navMinX, navMaxX, cfg.arenaMin.z, cfg.arenaMax.z, cfg.navCellSize,
+      kNavMeshGrid.agentRadius);
+
+  for (BoxCollider *col : disabledPerimCols) {
+    col->SetIsEnabled(true);
+  }
+  {
+    char perfBuf[160];
+    sprintf_s(perfBuf,
+              "[PERF] NavMesh::BuildGrid took %llu ms (cell=%.1fm, skipped %zu "
+              "outer fences)\n",
+              GetTickCount64() - navStartMs, cfg.navCellSize,
+              disabledPerimCols.size());
+    OutputDebugStringA(perfBuf);
+  }
 
   const std::vector<Vector3> nwPatrolVec(std::begin(kNwWingPatrolRoute),
                                          std::end(kNwWingPatrolRoute));
@@ -3361,6 +4067,7 @@ void GamePlayScene::Draw(SceneRenderRequests &renderRequests) {
 
   // 0. 広域外周芝生フィールド -> 1. ベースステージ構造物 -> 2.
   // リアル自然環境レイヤー
+  Obstacle::PrepareSharedMasters(directXCom);
   if (environmentSystem_)
     environmentSystem_->DrawOuterGround(ctx);
   for (auto &obs : obstacles_) {
@@ -3375,13 +4082,26 @@ void GamePlayScene::Draw(SceneRenderRequests &renderRequests) {
     environmentSystem_->DrawNatureLayers(ctx);
 
   // 3. 立体脱出ヘリパッド＆地上信号弾・標的・看板・キャラクター・弾丸を描画
+  const bool anyExtractOpen =
+      allTargetsDestroyed_ || RaidStats::GetInstance().IsFreeExtractionStage();
+  const Vector4 padDrawCol =
+      anyExtractOpen ? kPadUnlockedColor : kPadLockedColor;
   if (extractionPadObject_) {
-    extractionPadObject_->SetColor(allTargetsDestroyed_ ? kPadUnlockedColor
-                                                        : kPadLockedColor);
+    extractionPadObject_->SetColor(padDrawCol);
     extractionPadObject_->Draw(ctx);
   }
   if (extractionSignalFlareObject_)
     extractionSignalFlareObject_->Draw(ctx);
+  for (auto &pad : extraExtractionPads_) {
+    if (pad) {
+      pad->SetColor(padDrawCol);
+      pad->Draw(ctx);
+    }
+  }
+  for (auto &flare : extraExtractionFlares_) {
+    if (flare)
+      flare->Draw(ctx);
+  }
   for (auto &t : targets_) {
     if (t)
       t->Draw(ctx);
@@ -3460,11 +4180,17 @@ void GamePlayScene::Draw(SceneRenderRequests &renderRequests) {
     hudCtx.tutorialSigns = &tutorialSigns_;
     hudCtx.lootProps = lootSystem_ ? &lootSystem_->GetProps() : nullptr;
     hudCtx.floatingTexts = &floatingTexts_;
-    hudCtx.extractionGoalPos = goalRingTransform_.translate;
-    hudCtx.isReadyToExtract = allTargetsDestroyed_;
+    const auto &stageCfg = RaidStats::GetInstance().stageConfig;
+    hudCtx.extractionGoalPos =
+        player_ ? stageCfg.GetNearestExtractionPos(player_->GetPosition())
+                : goalRingTransform_.translate;
+    hudCtx.isReadyToExtract = anyExtractOpen;
     hudCtx.isPlayerInExtractionZone = isPlayerInExtractionZone_;
+    hudCtx.isOnOptionalRelayPad = isOnOptionalRelayPad_;
     hudCtx.extractionTimer = extractionTimer_;
-    hudCtx.extractionMaxTime = kExtractionMaxTime;
+    hudCtx.extractionMaxTime = RaidStats::GetInstance().IsFreeExtractionStage()
+                                   ? 5.0f
+                                   : kExtractionMaxTime;
     hudCtx.extractionUnlockBannerTimer = extractionUnlockBannerTimer_;
     hudCtx.clearClimaxProgress =
         isGameCleared_

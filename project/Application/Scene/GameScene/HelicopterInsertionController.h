@@ -32,7 +32,7 @@ public:
 	explicit HelicopterInsertionController(GamePlayScene* scene);
 	~HelicopterInsertionController();
 
-	void Initialize();
+	void Initialize(const Vector3& dropOrigin = { 0.0f, 0.0f, 0.0f });
 	void Finalize();
 	void Update(float deltaTime);
 	void UpdateExtractionPickup(float realDeltaTime);
@@ -96,6 +96,7 @@ private:
 	float ropeSwayAngleZ_ = 0.0f;
 
 	// プレイヤー（アヒル兵士）の演出トランスフォーム
+	Vector3 dropOrigin_{ 0.0f, 0.0f, 0.0f };
 	Vector3 duckPos_{ 0.0f, 0.0f, 0.0f };
 	Vector3 duckScale_{ 1.0f, 1.0f, 1.0f };
 	Vector3 duckRot_{ 0.0f, 0.0f, 0.0f };

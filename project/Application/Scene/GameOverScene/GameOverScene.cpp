@@ -13,6 +13,7 @@
 #include "Application/Transition/StingerTransition.h"
 #include "Application/Transition/DeathTransition.h"
 #include "Application/UI/TacticalUICanvas.h"
+#include "../GameScene/DeployMapWidget.h"
 #include <algorithm>
 #include <array>
 #include <cfloat>
@@ -480,6 +481,14 @@ void GameOverScene::Update()
 		input_->Update();
 		confirm = input_->TriggerKey(DIK_SPACE) || input_->TriggerKey(DIK_RETURN);
 		toTitle = input_->TriggerKey(DIK_T);
+		if (RaidStats::GetInstance().IsFreeExtractionStage() &&
+			(input_->TriggerKey(DIK_Q) || input_->TriggerKey(DIK_LEFT) || input_->TriggerKey(DIK_RIGHT) ||
+			 input_->TriggerKey(DIK_A) || input_->TriggerKey(DIK_D)))
+		{
+			RaidStats::GetInstance().CycleSelectedForwardLZ();
+			RaidStats::GetInstance().SaveStash();
+			TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", 0.55f);
+		}
 		if (input_->TriggerKey(DIK_F7))
 		{
 			RaidStats::GetInstance().autoDemoMode = !RaidStats::GetInstance().autoDemoMode;
@@ -1221,6 +1230,81 @@ void GameOverScene::DrawScreen()
 	}
 
 	// 3. 下部シネマスコープ黒帯：静かで控えめな操作案内
+	// MainRaid で解放済みヘリポートがある場合：「最初から」か「ヘリポートから」を選べる2択カードを表示
+	if (RaidStats::GetInstance().IsFreeExtractionStage() && state_ != State::Takeoff)
+	{
+		auto& stats = RaidStats::GetInstance();
+		int firstUnlocked = -1;
+		constexpr int kOrder[4] = { 3, 1, 2, 0 };
+		for (int lzIdx : kOrder)
+		{
+			if (stats.IsForwardLZUnlocked(lzIdx)) { firstUnlocked = lzIdx; break; }
+		}
+		if (firstUnlocked >= 0)
+		{
+			const float uScale = (std::min)(sw / 1280.0f, sh / 720.0f);
+			const float cardW = 240.0f * uScale;
+			const float cardH = 42.0f * uScale;
+			const float gap   = 16.0f * uScale;
+			const float totalW = cardW * 2.0f + gap;
+			const float startX = centerX - totalW * 0.5f;
+			const float cardY0 = sh - barHeight - cardH - 14.0f * uScale;
+			const float cardY1 = cardY0 + cardH;
+
+			const bool isFromStart = (stats.selectedForwardLZ < 0);
+			const int activeHeliIdx = isFromStart ? firstUnlocked : stats.selectedForwardLZ;
+
+			const UIVec2 mp = ui->GetMousePos();
+			const bool clicked = ui->IsMouseClicked(0);
+			const float b0x0 = startX, b0x1 = startX + cardW;
+			const float b1x0 = startX + cardW + gap, b1x1 = b1x0 + cardW;
+			if (clicked && mp.y >= cardY0 && mp.y <= cardY1)
+			{
+				if (mp.x >= b0x0 && mp.x <= b0x1)
+				{
+					stats.selectedForwardLZ = -1;
+					stats.SaveStash();
+					TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", 0.55f);
+				}
+				else if (mp.x >= b1x0 && mp.x <= b1x1)
+				{
+					if (isFromStart) stats.selectedForwardLZ = firstUnlocked;
+					else stats.CycleSelectedForwardLZ();
+					if (stats.selectedForwardLZ < 0) stats.selectedForwardLZ = firstUnlocked;
+					stats.SaveStash();
+					TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", 0.55f);
+				}
+			}
+
+			AddCenteredText(dl, fontDefault, 12.5f * uScale, centerX, cardY0 - 18.0f * uScale,
+				WithAlpha(UI_COL32(218, 214, 198, 235), enterT),
+				reinterpret_cast<const char*>(u8"再出撃ポイントを選択  [クリック / A・D / Q で切替]"));
+
+			auto drawChoice = [&](float x0, float x1, bool sel, const char* txt) {
+				const uint32_t bg = sel ? UI_COL32(46, 44, 30, 238) : UI_COL32(22, 23, 20, 210);
+				const uint32_t bd = sel ? UI_COL32(228, 188, 92, 255) : UI_COL32(106, 106, 94, 180);
+				dl->AddRectFilled(UIVec2(x0, cardY0), UIVec2(x1, cardY1), WithAlpha(bg, enterT), 3.0f * uScale);
+				dl->AddRect(UIVec2(x0, cardY0), UIVec2(x1, cardY1), WithAlpha(bd, enterT), 3.0f * uScale, UIDrawFlags_None, (sel ? 2.0f : 1.0f) * uScale);
+				AddCenteredText(dl, fontDefault, 13.5f * uScale, (x0 + x1) * 0.5f, cardY0 + 13.0f * uScale,
+					WithAlpha(sel ? UI_COL32(246, 238, 214, 255) : UI_COL32(188, 186, 174, 220), enterT), txt);
+			};
+
+			char heliLbl[128];
+			std::snprintf(heliLbl, sizeof(heliLbl), "%s %s",
+				reinterpret_cast<const char*>(!isFromStart ? u8"> ヘリポート:" : u8"ヘリポート:"),
+				stats.GetForwardDeployLabel(activeHeliIdx));
+			drawChoice(b0x0, b0x1, isFromStart,
+				reinterpret_cast<const char*>(isFromStart ? u8"> 最初から (初期地点)" : u8"最初から (初期地点)"));
+			drawChoice(b1x0, b1x1, !isFromStart, heliLbl);
+
+			// 再出撃2択カードの右横に降下マップを表示（ピン直接クリック対応）
+			const float mapSize = 172.0f * uScale;
+			DeployMapWidget::DrawAndHandleInput(
+				dl, ui, b1x1 + 16.0f * uScale, cardY1 - mapSize, mapSize, mapSize,
+				uScale, enterT, true);
+		}
+	}
+
 	const float promptY = sh - barHeight * 0.5f - kPromptOffsetUpY;
 	switch (state_)
 	{

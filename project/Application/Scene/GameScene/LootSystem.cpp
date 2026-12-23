@@ -32,19 +32,22 @@ namespace
     constexpr int   kSmashPlankCount = 28, kSmashDustCount = 14;
 
     // 死体ドロップ・探索進行・SE・報酬定数
-    constexpr int    kWardenGuaranteedRoubles = 12000, kCorpseRollTypeCount = 3, kSingleMedkitCount = 1;
+    constexpr int    kWardenGuaranteedRoubles = 25000, kCorpseRollTypeCount = 5, kSingleMedkitCount = 1;
     constexpr int    kMedkitLootBonusValue    = 5000,  kAmmoBoxLootBonusValue = 3000, kRummageSeCooldownMs = 90;
+    constexpr int    kArmorLootBonusValue     = 4000,  kStimLootBonusValue = 3000;
     constexpr float  kInteractRadiusSq        = GameConfig::Math::Square(LootSystem::kInteractRadius);
     constexpr float  kRummageTickRate         = 5.0f,  kSearchReleaseDecayRate = 1.5f, kFloatingTextOffsetY = 1.2f;
     constexpr float  kRummageSeVolume = 0.48f, kLootOpenSeVolume = 0.72f, kPickupItemSeVolume = 0.74f;
     constexpr float  kPickupGoldDuckSeVolume = 0.82f, kPickupDuckQuackSeVolume = 0.62f;
-    constexpr size_t kFloatingTextBufferSize  = 64;
+    constexpr size_t kFloatingTextBufferSize  = 96;
 
     struct RewardTextSpec { Vector4 color; float lifeTime; bool isCritical; };
-    constexpr RewardTextSpec kMedkitTextSpec   = { { 0.0f, 1.0f, 0.6f, 1.0f },  1.6f, true  };
-    constexpr RewardTextSpec kAmmoTextSpec     = { { 0.2f, 0.8f, 1.0f, 1.0f },  1.6f, true  };
-    constexpr RewardTextSpec kGoldDuckTextSpec = { { 1.0f, 0.85f, 0.2f, 1.0f }, 2.2f, true  };
-    constexpr RewardTextSpec kRoublesTextSpec  = { { 1.0f, 0.9f, 0.3f, 1.0f },  1.6f, false };
+    constexpr RewardTextSpec kMedkitTextSpec   = { { 0.56f, 0.82f, 0.48f, 1.0f }, 1.6f, true  };
+    constexpr RewardTextSpec kAmmoTextSpec     = { { 0.86f, 0.84f, 0.74f, 1.0f }, 1.6f, true  };
+    constexpr RewardTextSpec kArmorTextSpec    = { { 0.72f, 0.84f, 0.90f, 1.0f }, 1.8f, true  };
+    constexpr RewardTextSpec kStimTextSpec     = { { 0.94f, 0.80f, 0.36f, 1.0f }, 1.8f, true  };
+    constexpr RewardTextSpec kGoldDuckTextSpec = { { 0.96f, 0.82f, 0.32f, 1.0f }, 2.2f, true  };
+    constexpr RewardTextSpec kRoublesTextSpec  = { { 0.92f, 0.82f, 0.44f, 1.0f }, 1.7f, false };
 
     // 探索・開梱パーティクル共通プリセット
     struct LootParticleStyle
@@ -201,8 +204,23 @@ namespace
             player->AddLootValue(prop.value);
             stats.lootedCashCount++;
             stats.lootedCashValue += prop.value;
-            sprintf_s(textBuf, "+%d RUB", prop.value);
+            std::snprintf(textBuf, sizeof(textBuf), "%s +%d RUB", prop.name.c_str(), prop.value);
             PushRewardFloatingText(floatingTexts, prop.position, textBuf, kRoublesTextSpec);
+            break;
+        case LootType::ArmorPlate:
+            TacticalAudio::Play2D("Resources/Audio/SE_Impact_Metal.wav", kPickupItemSeVolume);
+            player->AddArmor(static_cast<float>(prop.value > 0 ? prop.value : 25));
+            player->AddLootValue(kArmorLootBonusValue);
+            std::snprintf(textBuf, sizeof(textBuf), "%s +%d",
+                reinterpret_cast<const char*>(u8"防弾プレート"), (prop.value > 0 ? prop.value : 25));
+            PushRewardFloatingText(floatingTexts, prop.position, textBuf, kArmorTextSpec);
+            break;
+        case LootType::EnergyStim:
+            TacticalAudio::Play2D("Resources/Audio/SE_Heal_Complete.wav", kPickupItemSeVolume);
+            player->ActivateEnergyStim(12.0f);
+            player->AddLootValue(kStimLootBonusValue);
+            PushRewardFloatingText(floatingTexts, prop.position,
+                reinterpret_cast<const char*>(u8"エナジーブースト 12s"), kStimTextSpec);
             break;
         }
     }
@@ -213,15 +231,19 @@ void LootSystem::Initialize()
     props_.clear();
 
     const auto& stageCrates = RaidStats::GetInstance().stageConfig.lootCrates;
+    const bool isWideRaid = RaidStats::GetInstance().IsFreeExtractionStage();
     if (!stageCrates.empty())
     {
         props_.reserve(stageCrates.size());
+        int crateIdx = 0;
         for (const auto& sc : stageCrates)
         {
+            ++crateIdx;
             LootableProp crate;
             crate.position = sc.position;
             crate.isBreakableCrate = true;
-            crate.crateHp = crate.maxCrateHp = 3;
+            // Stage 2 広域レイドは走りながら軽快に割れる 2発破壊
+            crate.crateHp = crate.maxCrateHp = isWideRaid ? 2 : 3;
             crate.maxSearchTime = kDefaultSearchDuration;
 
             if (sc.name.find("Gold") != std::string::npos || sc.name.find("Warden") != std::string::npos)
@@ -233,19 +255,73 @@ void LootSystem::Initialize()
             }
             else if (sc.name.find("Medkit") != std::string::npos || sc.name.find("Trauma") != std::string::npos)
             {
-                crate.name = reinterpret_cast<const char*>(u8"医療キット");
-                crate.type = LootType::Medkit;
-                crate.value = 1;
+                if (isWideRaid && (crateIdx % 3 == 0))
+                {
+                    crate.name = reinterpret_cast<const char*>(u8"エナジードリンク");
+                    crate.type = LootType::EnergyStim;
+                    crate.value = 12;
+                }
+                else
+                {
+                    crate.name = reinterpret_cast<const char*>(u8"救急キット");
+                    crate.type = LootType::Medkit;
+                    crate.value = 1;
+                }
             }
             else if (sc.name.find("Ammo") != std::string::npos || sc.name.find("Supply") != std::string::npos)
             {
-                crate.name = reinterpret_cast<const char*>(u8"弾薬箱");
-                crate.type = LootType::AmmoBox;
-                crate.value = kAmmoBoxSupplyCount;
-                if (sc.name.find("StarterAmmo") != std::string::npos)
+                if (isWideRaid && sc.name.find("StarterAmmo") == std::string::npos && (crateIdx % 3 == 1))
                 {
-                    crate.crateHp = crate.maxCrateHp = 2;
-                    crate.maxSearchTime = 1.0f;
+                    crate.name = reinterpret_cast<const char*>(u8"防弾プレート");
+                    crate.type = LootType::ArmorPlate;
+                    crate.value = 25;
+                }
+                else
+                {
+                    crate.name = reinterpret_cast<const char*>(u8"弾薬箱");
+                    crate.type = LootType::AmmoBox;
+                    crate.value = kAmmoBoxSupplyCount;
+                    if (sc.name.find("StarterAmmo") != std::string::npos)
+                    {
+                        crate.crateHp = crate.maxCrateHp = 2;
+                        crate.maxSearchTime = 1.0f;
+                    }
+                }
+            }
+            else if (isWideRaid)
+            {
+                // Stage 2 高価値ルート多様化（深部ほど高額レア品が出やすいダッコフ設計）
+                const bool deepSector = (sc.position.z > 74.0f);
+                const int variant = crateIdx % 4;
+                if (deepSector && variant == 0)
+                {
+                    crate.name = reinterpret_cast<const char*>(u8"戦術GPU");
+                    crate.type = LootType::Roubles;
+                    crate.value = 35000;
+                }
+                else if (deepSector && variant == 1)
+                {
+                    crate.name = reinterpret_cast<const char*>(u8"機密作戦書類");
+                    crate.type = LootType::Roubles;
+                    crate.value = 25000;
+                }
+                else if (variant == 2)
+                {
+                    crate.name = reinterpret_cast<const char*>(u8"暗号USBメモリ");
+                    crate.type = LootType::Roubles;
+                    crate.value = 18000;
+                }
+                else if (variant == 3)
+                {
+                    crate.name = reinterpret_cast<const char*>(u8"防弾プレート");
+                    crate.type = LootType::ArmorPlate;
+                    crate.value = 25;
+                }
+                else
+                {
+                    crate.name = reinterpret_cast<const char*>(u8"軍用無線機");
+                    crate.type = LootType::Roubles;
+                    crate.value = 14000;
                 }
             }
             else
@@ -425,36 +501,59 @@ void LootSystem::SpawnCorpseLoot(const Vector3& position, const std::string& ene
 
     LootableProp corpse;
     corpse.position = position;
-    corpse.name = isWarden
-        ? reinterpret_cast<const char*>(u8"看守長の戦利品")
-        : reinterpret_cast<const char*>(u8"戦利品");
     corpse.maxSearchTime = kCorpseSearchDuration;
 
     if (isWarden)
     {
-        // 看守長の死体からは確定で高額ルーブル束をドロップ
+        // ボスからは確定で高額機密書類＋防弾プレートをドロップ
+        corpse.name = reinterpret_cast<const char*>(u8"機密作戦書類");
         corpse.type = LootType::Roubles;
         corpse.value = kWardenGuaranteedRoubles;
         props_.push_back(corpse);
+
+        LootableProp plate{};
+        plate.position = position + Vector3{ -0.75f, 0.0f, 0.35f };
+        plate.name = reinterpret_cast<const char*>(u8"重装防弾プレート");
+        plate.type = LootType::ArmorPlate;
+        plate.value = 35;
+        plate.maxSearchTime = kCorpseSearchDuration;
+        props_.push_back(plate);
         return;
     }
 
-    // ランダムな戦利品（弾薬、救急キット、またはルーブル現金）を決定
+    // ランダムな戦利品（弾薬、救急キット、防弾プレート、エナジー、高価値アイテム）
     const int r = std::rand() % kCorpseRollTypeCount;
     if (r == 0)
     {
+        corpse.name = reinterpret_cast<const char*>(u8"弾薬ポーチ");
         corpse.type = LootType::AmmoBox;
         corpse.value = kAmmoBoxSupplyCount;
     }
     else if (r == 1)
     {
+        corpse.name = reinterpret_cast<const char*>(u8"救急キット");
         corpse.type = LootType::Medkit;
         corpse.value = kSingleMedkitCount;
     }
+    else if (r == 2)
+    {
+        corpse.name = reinterpret_cast<const char*>(u8"防弾プレート");
+        corpse.type = LootType::ArmorPlate;
+        corpse.value = 25;
+    }
+    else if (r == 3)
+    {
+        corpse.name = reinterpret_cast<const char*>(u8"エナジードリンク");
+        corpse.type = LootType::EnergyStim;
+        corpse.value = 12;
+    }
     else
     {
+        const int vRoll = std::rand() % 3;
+        if (vRoll == 0) { corpse.name = reinterpret_cast<const char*>(u8"軍用無線機"); corpse.value = 14000; }
+        else if (vRoll == 1) { corpse.name = reinterpret_cast<const char*>(u8"暗号USBメモリ"); corpse.value = 18000; }
+        else { corpse.name = reinterpret_cast<const char*>(u8"現金束"); corpse.value = kCashMinRoubles + (std::rand() % (kCashMaxRoubles - kCashMinRoubles + 1)); }
         corpse.type = LootType::Roubles;
-        corpse.value = kCashMinRoubles + (std::rand() % (kCashMaxRoubles - kCashMinRoubles + 1));
     }
     props_.push_back(corpse);
 }
@@ -536,19 +635,28 @@ void LootSystem::Update(
             }
             else
             {
-                // 弾薬（シアン＆真鍮）・医療キット（エメラルド）・ルーブル戦利品（アンバーゴールド）の識別オーラ粒子
-                Vector4 startCol = { 1.0f, 0.84f, 0.30f, 0.84f };
-                Vector4 endCol   = { 0.95f, 0.48f, 0.10f, 0.0f };
+                // アイテム種別ごとの落ち着いた識別オーラ粒子（弾薬:真鍮 / 医療:オリーブ緑 / 防弾:スチール青灰 / エナジー:琥珀金）
+                Vector4 startCol = { 0.92f, 0.78f, 0.34f, 0.84f };
+                Vector4 endCol   = { 0.82f, 0.46f, 0.14f, 0.0f };
                 if (prop.type == LootType::AmmoBox)
                 {
-                    const bool altBrass = ((std::rand() & 1) == 0);
-                    startCol = altBrass ? Vector4{ 0.24f, 0.88f, 1.0f, 0.86f } : Vector4{ 1.0f, 0.78f, 0.30f, 0.80f };
-                    endCol   = altBrass ? Vector4{ 0.08f, 0.52f, 0.92f, 0.0f } : Vector4{ 0.88f, 0.46f, 0.10f, 0.0f };
+                    startCol = { 0.88f, 0.78f, 0.44f, 0.82f };
+                    endCol   = { 0.72f, 0.54f, 0.18f, 0.0f };
                 }
                 else if (prop.type == LootType::Medkit)
                 {
-                    startCol = { 0.22f, 1.0f, 0.66f, 0.88f };
-                    endCol   = { 0.08f, 0.68f, 0.38f, 0.0f };
+                    startCol = { 0.52f, 0.82f, 0.46f, 0.86f };
+                    endCol   = { 0.28f, 0.58f, 0.26f, 0.0f };
+                }
+                else if (prop.type == LootType::ArmorPlate)
+                {
+                    startCol = { 0.68f, 0.80f, 0.88f, 0.86f };
+                    endCol   = { 0.36f, 0.52f, 0.62f, 0.0f };
+                }
+                else if (prop.type == LootType::EnergyStim)
+                {
+                    startCol = { 0.96f, 0.82f, 0.32f, 0.90f };
+                    endCol   = { 0.88f, 0.48f, 0.10f, 0.0f };
                 }
 
                 const int count = prop.isBreakableCrate ? 2 : 1;
@@ -604,11 +712,26 @@ void LootSystem::Update(
             }
         }
 
-        // 木箱物資は射撃で破壊して回収する仕様のため、未破壊状態での [E] すり抜け回収を抑止（敵ドロップ死体のみ [E] 探索）
+        // 木箱物資は射撃で破壊して回収する仕様のため、未破壊状態での [E] すり抜け回収を抑止（敵ドロップ死体のみ回収）
         if (prop.isBreakableCrate)
         {
             prop.searchTimer = 0.0f;
             continue;
+        }
+
+        // Stage 2 広域レイドでは戦闘テンポを止めないよう敵ドロップ戦利品を近づくだけで即自動回収！
+        if (RaidStats::GetInstance().IsFreeExtractionStage())
+        {
+            constexpr float kAutoCollectRadiusSq = 2.6f * 2.6f;
+            if (distSq <= kAutoCollectRadiusSq)
+            {
+                prop.isLooted = true;
+                prop.searchTimer = prop.maxSearchTime;
+                TacticalAudio::Play2D("Resources/Audio/SE_Loot_Open.wav", kLootOpenSeVolume);
+                SpawnLootOpenEffects(prop, particleMgr, smokeMgr, dustTex, chipTex, sparkTex);
+                GrantLootReward(prop, player, floatingTexts);
+                continue;
+            }
         }
 
         if (distSq <= kInteractRadiusSq)

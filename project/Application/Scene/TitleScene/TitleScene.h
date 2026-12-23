@@ -98,6 +98,10 @@ private:
 	bool hasPrevMousePos_ = false;
 	float mouseRippleCooldown_ = 0.0f;
 	float mouseWaveEmitCooldown_ = 0.0f;
+	bool isDeployModalOpen_ = false;
+	int deployFocusRow_ = 0;
+	float deployLockedFlashTimer_ = 0.0f;
+	Vector2 prevModalMousePos_{ -1.0f, -1.0f };
 
 	void InitializeAudioAndInput();
 	void InitializeParticlesAndCamera();

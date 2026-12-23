@@ -11,6 +11,7 @@
 #include "Baziru3_Engine/Framework/Audio/AudioManager.h"
 #include "Application/Transition/StingerTransition.h"
 #include "Application/UI/TacticalUICanvas.h"
+#include "../GameScene/DeployMapWidget.h"
 #include "Application/Particle/AppParticleManager.h"
 #include "ParticleManager.h"
 #include "ParticleEmitter.h"
@@ -1371,6 +1372,12 @@ void ClearScene::Update()
 		}
 		if (!transitionRequested_)
 		{
+			if (input_ && input_->TriggerKey(DIK_Q) && RaidStats::GetInstance().IsFreeExtractionStage())
+			{
+				RaidStats::GetInstance().CycleSelectedForwardLZ();
+				RaidStats::GetInstance().SaveStash();
+				TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", Audio::kVolSkipClick);
+			}
 			const bool autoLoopDemo = RaidStats::GetInstance().autoDemoMode && (actionTimer_ >= Timeline::kGradeRevealSec + 2.8f);
 			if (toTitle)
 			{
@@ -2258,6 +2265,103 @@ void ClearScene::DrawResultDebriefUI(TacticalUICanvas* ui, TacticalDrawList* dl,
 			{
 				if (hoverNext)       HandleResultConfirmAction();
 				else if (hoverTitle) RequestSceneTransition("TITLE");
+			}
+
+			// Stage 02 中継LZ解放＆「最初から／ヘリポートから」クリック切替カード（ボタン直下）
+			if (RaidStats::GetInstance().IsFreeExtractionStage())
+			{
+				auto& stats = RaidStats::GetInstance();
+				const TacticalFont* fSub  = ui->GetFont(UIFontRole::SubBoldJP);
+				const TacticalFont* fBody = ui->GetFont(UIFontRole::DefaultJP);
+				const float bx0 = SX(UI::kContentLeftX);
+				const float by0 = SY(648.0f);
+				const float bx1 = SX(548.0f);
+				const float by1 = SY(706.0f);
+				const bool unlockedNow = stats.newlyUnlockedForwardLZ && stats.lastExtractedLZIndex >= 0;
+				const uint32_t cardBg = unlockedNow ? UI_COL32(34, 34, 24, 232) : UI_COL32(22, 23, 20, 224);
+				const uint32_t cardBd = unlockedNow ? UI_COL32(224, 186, 92, 245) : UI_COL32(114, 114, 102, 195);
+				dl->AddRectFilled(UIVec2(bx0, by0), UIVec2(bx1, by1), WithAlpha(cardBg, btnT), 3.0f * uiScale);
+				dl->AddRect(UIVec2(bx0, by0), UIVec2(bx1, by1), WithAlpha(cardBd, btnT), 3.0f * uiScale, UIDrawFlags_None, 1.4f * uiScale);
+
+				char line1[160];
+				if (unlockedNow)
+				{
+					std::snprintf(line1, sizeof(line1), "%s %s  %s",
+						reinterpret_cast<const char*>(u8"LZ解放:"),
+						stats.GetForwardDeployLabel(stats.lastExtractedLZIndex),
+						reinterpret_cast<const char*>(u8"[クリック / Q で出撃先を選択]"));
+				}
+				else
+				{
+					std::snprintf(line1, sizeof(line1), "%s",
+						reinterpret_cast<const char*>(u8"次回出撃ポイントを選択  [クリック / Q で切替]"));
+				}
+				dl->AddText(fSub, 11.8f * uiScale, UIVec2(bx0 + 10.0f * uiScale, by0 + 5.0f * uiScale),
+					WithAlpha(unlockedNow ? UI_COL32(238, 204, 108, 255) : UI_COL32(216, 212, 198, 240), btnT), line1);
+
+				int firstUnlocked = -1;
+				constexpr int kOrder[4] = { 3, 1, 2, 0 };
+				for (int lzIdx : kOrder)
+				{
+					if (stats.IsForwardLZUnlocked(lzIdx)) { firstUnlocked = lzIdx; break; }
+				}
+				const bool isFromStart = (stats.selectedForwardLZ < 0) || (firstUnlocked < 0);
+				const int activeHeliIdx = (!isFromStart) ? stats.selectedForwardLZ : firstUnlocked;
+
+				const float btnY0 = by0 + 24.0f * uiScale;
+				const float btnY1 = by1 - 5.0f * uiScale;
+				const float padX  = 10.0f * uiScale;
+				const float gapX  = 8.0f * uiScale;
+				const float halfW = ((bx1 - bx0) - padX * 2.0f - gapX) * 0.5f;
+				const float c0x0  = bx0 + padX, c0x1 = c0x0 + halfW;
+				const float c1x0  = c0x1 + gapX, c1x1 = c1x0 + halfW;
+
+				if (!transitionRequested_ && ui->IsMouseClicked(0) && mousePos.y >= btnY0 && mousePos.y <= btnY1)
+				{
+					if (mousePos.x >= c0x0 && mousePos.x <= c0x1)
+					{
+						stats.selectedForwardLZ = -1;
+						stats.SaveStash();
+						TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", Audio::kVolSkipClick);
+					}
+					else if (firstUnlocked >= 0 && mousePos.x >= c1x0 && mousePos.x <= c1x1)
+					{
+						if (isFromStart) stats.selectedForwardLZ = firstUnlocked;
+						else stats.CycleSelectedForwardLZ();
+						if (stats.selectedForwardLZ < 0) stats.selectedForwardLZ = firstUnlocked;
+						stats.SaveStash();
+						TacticalAudio::Play2D("Resources/Audio/SE_UI_Click.wav", Audio::kVolSkipClick);
+					}
+				}
+
+				auto drawBtn = [&](float x0, float x1, bool sel, bool enabled, const char* txt) {
+					const uint32_t bg = sel ? UI_COL32(48, 46, 32, 242) : (enabled ? UI_COL32(28, 30, 26, 218) : UI_COL32(20, 21, 19, 170));
+					const uint32_t bd = sel ? UI_COL32(228, 188, 92, 255) : (enabled ? UI_COL32(106, 106, 94, 185) : UI_COL32(72, 74, 68, 130));
+					dl->AddRectFilled(UIVec2(x0, btnY0), UIVec2(x1, btnY1), WithAlpha(bg, btnT), 3.0f * uiScale);
+					dl->AddRect(UIVec2(x0, btnY0), UIVec2(x1, btnY1), WithAlpha(bd, btnT), 3.0f * uiScale, UIDrawFlags_None, (sel ? 1.8f : 1.0f) * uiScale);
+					dl->AddText(fBody, 11.8f * uiScale, UIVec2(x0 + 8.0f * uiScale, btnY0 + 6.0f * uiScale),
+						WithAlpha(sel ? UI_COL32(246, 238, 214, 255) : (enabled ? UI_COL32(204, 202, 190, 230) : UI_COL32(124, 124, 116, 175)), btnT), txt);
+				};
+
+				drawBtn(c0x0, c0x1, isFromStart, true,
+					reinterpret_cast<const char*>(isFromStart ? u8"> 最初から (初期地点)" : u8"最初から (初期地点)"));
+				char heliLbl[128];
+				if (firstUnlocked >= 0)
+				{
+					std::snprintf(heliLbl, sizeof(heliLbl), "%s %s",
+						reinterpret_cast<const char*>(!isFromStart ? u8"> ヘリ:" : u8"ヘリ:"),
+						stats.GetForwardDeployLabel(activeHeliIdx));
+				}
+				else
+				{
+					std::snprintf(heliLbl, sizeof(heliLbl), "%s", reinterpret_cast<const char*>(u8"ヘリポート未解放"));
+				}
+				drawBtn(c1x0, c1x1, !isFromStart && firstUnlocked >= 0, firstUnlocked >= 0, heliLbl);
+
+				// 出撃カードのすぐ右横にインタラクティブな降下マップを表示（ピン直接クリック対応）
+				DeployMapWidget::DrawAndHandleInput(
+					dl, ui, SX(562.0f), SY(522.0f), 184.0f * uiScale, 184.0f * uiScale,
+					uiScale, btnT, !transitionRequested_);
 			}
 		}
 	}

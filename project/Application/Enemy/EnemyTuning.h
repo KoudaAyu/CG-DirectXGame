@@ -53,14 +53,15 @@ namespace EnemyTuning
         int maxHp; float roleScale, maxSightRange, fovAngle, aimTelegraphDuration, bulletSpeed, shotCooldown;
         int burstCount, maxMagAmmo; Vector4 baseBodyTint;
     };
-    inline constexpr size_t kRoleCount = 6;
+    inline constexpr size_t kRoleCount = 7;
     inline constexpr RoleStatsSpec kRoleStats[kRoleCount] = {
-        {  5, 1.00f, 11.0f, 1.30f, 0.48f, 0.42f, 1.55f, 2, 6, { 1.00f, 1.00f, 1.00f, 1.0f } }, // Garrison
-        {  4, 1.00f, 10.5f, 1.28f, 0.50f, 0.40f, 1.50f, 2, 6, { 0.96f, 0.98f, 1.00f, 1.0f } }, // Patrol
-        {  4, 1.00f, 12.0f, 1.42f, 0.45f, 0.43f, 1.35f, 2, 6, { 1.00f, 0.86f, 0.82f, 1.0f } }, // Flanker
-        {  4, 1.02f, 13.5f, 0.96f, 0.62f, 0.50f, 1.85f, 1, 4, { 0.90f, 0.95f, 0.82f, 1.0f } }, // Overwatch
-        {  3, 0.96f, 10.0f, 1.22f, 0.62f, 0.36f, 1.90f, 1, 5, { 0.92f, 0.97f, 1.00f, 1.0f } }, // Rookie
-        { 10, 1.25f,  8.6f, 1.45f, 0.48f, 0.45f, 1.30f, 3, 9, { 1.00f, 0.54f, 0.48f, 1.0f } }, // Warden
+        {  5, 1.00f, 11.0f, 1.30f, 0.48f, 0.42f, 1.55f, 2, 6, { 1.00f, 1.00f, 1.00f, 1.0f } }, // Garrison (正規兵)
+        {  4, 1.00f, 10.5f, 1.28f, 0.50f, 0.40f, 1.50f, 2, 6, { 1.00f, 1.00f, 1.00f, 1.0f } }, // Patrol (スカヴ巡回)
+        {  4, 1.00f, 12.0f, 1.42f, 0.45f, 0.43f, 1.35f, 2, 6, { 1.00f, 1.00f, 1.00f, 1.0f } }, // Flanker (遊撃強襲)
+        {  4, 1.02f, 13.5f, 0.96f, 0.62f, 0.50f, 1.85f, 1, 4, { 1.00f, 1.00f, 1.00f, 1.0f } }, // Overwatch (狙撃兵)
+        {  3, 0.96f, 10.0f, 1.22f, 0.62f, 0.36f, 1.90f, 1, 5, { 1.00f, 1.00f, 1.00f, 1.0f } }, // Rookie (スカヴ新兵)
+        { 12, 1.28f, 11.5f, 1.55f, 0.50f, 0.45f, 1.25f, 3, 12, { 1.00f, 1.00f, 1.00f, 1.0f } }, // Warden (看守長 BOSS)
+        {  8, 1.18f, 11.5f, 1.48f, 0.52f, 0.43f, 1.35f, 2, 10, { 1.00f, 1.00f, 1.00f, 1.0f } }, // MidBoss (検問所長)
     };
 
     // 銃口・旋回・武器状態定数

@@ -25,6 +25,17 @@ public:
         Chase        // 発見・戦闘
     };
 
+    // 軍隊・分隊連携AI（Squad Coordinator）から発令される戦術行動命令
+    enum class SquadOrder
+    {
+        None,        // 単独・通常行動
+        Suppress,    // 制圧射撃（正面から釘付けにする）
+        FlankLeft,   // 左翼回り込み挟撃
+        FlankRight,  // 右翼回り込み挟撃
+        Advance,     // 一斉突撃（リロード／治療の隙を突く）
+        Broken       // 分隊長撃破による統率崩壊（一時後退・動揺）
+    };
+
     enum class TacticalRole
     {
         Garrison,    // 拠点防衛歩哨（遮蔽物からのピーク射撃 ＆ リロード退避）
@@ -32,7 +43,8 @@ public:
         Flanker,     // 側面強襲兵（コンテナ脇からの高速回り込み・包囲突撃）
         Overwatch,   // 長距離狙撃監視兵（長射程・高精度レーザーロックオン射撃）
         Rookie,      // チュートリアル初級歩哨（単発射撃・長めのレーザー予兆・低HP）
-        Warden       // 右ルート隠し強敵「看守長 / THE WARDEN」（高HP・大型装甲・3点バースト）
+        Warden,      // 北部司令部ボス「看守長 / THE WARDEN」（高HP・大型装甲・3点バースト）
+        MidBoss      // 中央検問ゲート中ボス「検問所長 / GATEKEEPER」（中HP・強化装甲・2点バースト）
     };
 
 public:
@@ -77,6 +89,13 @@ public:
     float GetFieldOfView() const { return fovAngle_; }
     float GetMaxSightRange() const { return maxSightRange_; }
     bool IsEnemyReloading() const { return reloadTimer_ > 0.0f; }
+    bool IsEnraged() const { return isEnraged_; }
+    bool ConsumeEnrageTriggered()
+    {
+        if (!enrageJustTriggered_) return false;
+        enrageJustTriggered_ = false;
+        return true;
+    }
     float GetReloadProgress() const { return reloadDuration_ > 0.0f ? (1.0f - reloadTimer_ / reloadDuration_) : 0.0f; }
     float GetAimTelegraphProgress() const;
     bool HasCurrentLineOfSight() const { return hasCurrentLOS_; }
@@ -90,10 +109,37 @@ public:
     virtual void HearNoise(const Vector3& noisePosition);
     virtual void AlertEnemy(const Vector3& targetPos);
 
+    // 軍隊・分隊編成＆戦術命令インターフェース
+    void SetSquadInfo(int squadId, bool isLeader) { squadId_ = squadId; isSquadLeader_ = isLeader; }
+    int GetSquadId() const { return squadId_; }
+    bool IsSquadLeader() const { return isSquadLeader_; }
+    void SetSquadOrder(SquadOrder order, const Vector3& orderTarget)
+    {
+        if (squadBrokenTimer_ > 0.0f && order != SquadOrder::Broken) return;
+        squadOrder_ = order;
+        squadOrderTarget_ = orderTarget;
+    }
+    SquadOrder GetSquadOrder() const { return squadOrder_; }
+    void ApplySquadBroken(float duration)
+    {
+        squadBrokenTimer_ = (std::max)(squadBrokenTimer_, duration);
+        squadOrder_ = SquadOrder::Broken;
+    }
+    bool IsSquadBroken() const { return squadBrokenTimer_ > 0.0f; }
+    void TriggerRadioLink(const Vector3& fromPos)
+    {
+        radioLinkFromPos_ = fromPos;
+        radioLinkTimer_ = 0.85f;
+    }
+    float GetRadioLinkTimer() const { return radioLinkTimer_; }
+    Vector3 GetRadioLinkFromPos() const { return radioLinkFromPos_; }
+    Vector4 GetFeatherColor() const;
+
 protected:
     static bool IsWalkableArenaPos(const Vector3& pos, float agentRadius = EnemyTuning::kStepWalkableRadius);
     static void BuildEnemyRifleModel(Object3d::ModelData& data);
     void InitializeEnemyRifle();
+    void RebuildTacticalGearForRole();
     void UpdateVisualAndWeaponPose(float deltaTime);
     void HideLegacyOverheadSprites();
     bool UpdateCommonPreAI(float deltaTime);
@@ -115,7 +161,12 @@ protected:
     std::unique_ptr<Object3d> leftWingObject_;
     std::unique_ptr<Object3d> rightWingObject_;
     std::unique_ptr<Object3d> rifleObject_;
+    std::unique_ptr<Object3d> headgearObject_;
+    std::unique_ptr<Object3d> gearAccentObject_;
     uint32_t rifleTextureIndex_ = UINT32_MAX;
+    uint32_t gearTextureIndex_ = UINT32_MAX;
+    Vector4 headgearColor_ = { 0.32f, 0.36f, 0.26f, 1.0f };
+    Vector4 gearAccentColor_ = { 0.24f, 0.24f, 0.22f, 1.0f };
 
     Vector3 position_ = { 0.0f, 0.0f, 0.0f };
     Vector3 prevFramePos_ = { 0.0f, 0.0f, 0.0f };
@@ -136,6 +187,8 @@ protected:
     int maxHp_ = EnemyTuning::kDefaultMaxHp;
     float displayedHpRatio_ = 1.0f;
     bool isDead_ = false;
+    bool isEnraged_ = false;
+    bool enrageJustTriggered_ = false;
     bool canRespawn_ = false;
     bool justRespawned_ = false;
     float respawnTimer_ = 0.0f;
@@ -159,6 +212,15 @@ protected:
     float evadeTimer_ = 0.0f;
     float evadeCooldown_ = 0.0f;
     Vector3 evadeVel_ = { 0.0f, 0.0f, 0.0f };
+
+    // 軍隊・分隊連携ステート
+    int squadId_ = -1;
+    bool isSquadLeader_ = false;
+    SquadOrder squadOrder_ = SquadOrder::None;
+    Vector3 squadOrderTarget_ = { 0.0f, 0.0f, 0.0f };
+    float squadBrokenTimer_ = 0.0f;
+    float radioLinkTimer_ = 0.0f;
+    Vector3 radioLinkFromPos_ = { 0.0f, 0.0f, 0.0f };
 
     Sprite* hpBarBg_ = nullptr;
     Sprite* hpBarFg_ = nullptr;
