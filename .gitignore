@@ -362,5 +362,38 @@ logs/
 /release_stage1_min/
 /profile_screenshots/
 
+# Local presentation drafts, company-specific portfolios, and scratch artifacts
+/sega_*
+/docs/sega_*
+/docs/slides/
+/docs/sprints/
+/docs/portfolio.md
+/setup_kurihaku_portfolio.py
+/S28000942_*
+/LE3B_09_*
+/コウダ_アユ_*
+/ダッシューティングダック_*
+/公田亜優_ダッシュダック_*
+/DashShootingDuck_Presentation.pptx
+/DashShootingDuck_Slides/
+/slides_preview/
+/screenshot_slide4_*
+/Dumps/
+/scratch/
+/excel_dump.txt
+/find_xlsx.py
+/serve.py
+/serve.ps1
+/build_final_presentation.py
+/generate_presentation.py
+/college_presentation.md
+/college_slides.html
+/create_submission_zip.py
+/project/Baziru3_Engine_backup
+/project/Resources/title_smoke_puff.png.bak
+/project/Resources/stage_layout.json.bak
+/project/Resources/slides/
+
+
 
 
